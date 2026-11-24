@@ -573,7 +573,7 @@ class MarkdownEditor
     @status_bar.pack(fill: 'x', side: 'bottom')
 
     @status_left = Tk::Tile::Label.new(@status_bar) { text "Words: 0"; style 'Status.TLabel' }
-    @status_heading = Tk::Tile::Label.new(@status_bar) { text ""; style 'Status.TLabel' }
+    @status_heading = Tk::Tile::Label.new(@status_bar) { text String.new; style 'Status.TLabel' }
     @status_center = Tk::Tile::Label.new(@status_bar) { text @current_filename; style 'Status.TLabel'; anchor 'center' }
     @status_right = Tk::Tile::Label.new(@status_bar) { text "Edit Mode"; style 'Status.TLabel' }
 
@@ -1168,7 +1168,7 @@ class MarkdownEditor
       display_text = header_text.length > 40 ? header_text[0..37] + "..." : header_text
       @status_heading.text = display_text
     else
-      @status_heading.text = ""
+      @status_heading.text = String.new
     end
     # Headings button always says what it does
     @header_btn.text = "Headings" if @header_btn
