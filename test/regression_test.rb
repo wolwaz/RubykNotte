@@ -807,6 +807,83 @@ class FileOperationRegressionTest < Minitest::Test
     refute pane.consume_auto_close_mark(')')
     assert_equal 1, pane.instance_variable_get(:@auto_close_marks).size
   end
+
+  def test_insert_bold_does_nothing_when_the_text_is_read_only
+    pane = EditorPane.allocate
+    text = FakeText.new('hello')
+    text.define_singleton_method(:cget) { |key| key == 'state' ? 'disabled' : nil }
+    app = Object.new
+    app.define_singleton_method(:mark_modified) { flunk 'read-only edit marked the document dirty' }
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    text.mark_set('insert', '1.5')
+
+    pane.insert_bold
+
+    assert_equal 'hello', text.value
+  end
+
+  def test_enable_editing_releases_the_read_only_button_and_toolbar
+    editor = MarkdownEditor.allocate
+    text = FakeText.new
+    text.state = 'disabled'
+    fake = Object.new
+    fake.define_singleton_method(:text) { text }
+    readonly = button_holding('pressed')
+    bold = button_holding('disabled')
+    editor.instance_variable_set(:@editor, fake)
+    editor.instance_variable_set(:@readonly_btn, readonly)
+    editor.instance_variable_set(:@bold_btn, bold)
+
+    editor.enable_editing
+
+    assert_equal 'normal', text.state
+    assert_equal '!pressed', readonly.state
+    assert_equal '!disabled', bold.state
+  end
+
+  def test_heading_insert_does_nothing_when_read_only
+    editor = MarkdownEditor.allocate
+    text = FakeText.new('line')
+    text.define_singleton_method(:cget) { |_key| 'disabled' }
+    fake = Object.new
+    fake.define_singleton_method(:text) { text }
+    editor.instance_variable_set(:@editor, fake)
+
+    editor.insert_h1
+
+    assert_equal 'line', text.value
+  end
+
+  def test_header_popup_closes_only_for_a_click_outside_it
+    editor = MarkdownEditor.allocate
+    popup = Object.new
+    popup.define_singleton_method(:exist?) { true }
+    popup.define_singleton_method(:winfo_rootx) { 100 }
+    popup.define_singleton_method(:winfo_rooty) { 50 }
+    popup.define_singleton_method(:winfo_width) { 40 }
+    popup.define_singleton_method(:winfo_height) { 20 }
+    editor.instance_variable_set(:@header_popup, popup)
+    closed = false
+    editor.define_singleton_method(:close_header_popup) do
+      closed = true
+      @header_popup = nil
+    end
+
+    editor.dismiss_header_popup_at(110, 55)
+    refute closed
+
+    editor.dismiss_header_popup_at(10, 10)
+    assert closed
+  end
+
+  def button_holding(initial)
+    held = initial
+    button = Object.new
+    button.define_singleton_method(:state) { held }
+    button.define_singleton_method(:state=) { |value| held = value }
+    button
+  end
 end
 
 class QuitRegressionTest < Minitest::Test

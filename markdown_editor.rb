@@ -46,21 +46,10 @@ class MarkdownEditor
     @header_popup = nil
     @header_popup_scroll = nil
     
-    @popup_close_proc = proc { |ev|
-      return unless @header_popup && @header_popup.exist?
-      rx = @header_popup.winfo_rootx
-      ry = @header_popup.winfo_rooty
-      rw = @header_popup.winfo_width
-      rh = @header_popup.winfo_height
-      x = ev.x_root
-      y = ev.y_root
-      
-      if x < rx || x > rx + rw || y < ry || y > ry + rh
-        close_header_popup
-      end
-    }
+    @popup_close_proc = proc { |ev| dismiss_header_popup_at(ev.x_root, ev.y_root) }
     @callback_refs << @popup_close_proc
     @root.bind('ButtonPress-1', @popup_close_proc)
+    Tk.bind_all('ButtonPress-1', @popup_close_proc)
 
     setup_ui
     apply_theme
@@ -511,15 +500,13 @@ class MarkdownEditor
     # Toolbar groups: emphasis | headings | undo/redo | read-only
     bold_btn_cmd = proc { me.insert_bold }
     @callback_refs << bold_btn_cmd
-    @bold_btn = Tk::Tile::Button.new(@toolbar) { text "B"; style 'Toolbar.TButton'; command bold_btn_cmd }
+    @bold_btn = Tk::Tile::Button.new(@toolbar) { text "B"; style 'Bold.TButton'; command bold_btn_cmd }
     @bold_btn.pack(side: 'left', padx: 2, pady: 2)
-    @bold_btn.configure(font: [Theme::FONTS[:ui][0], Theme::FONTS[:ui][1], 'bold'])
 
     italic_btn_cmd = proc { me.insert_italic }
     @callback_refs << italic_btn_cmd
-    @italic_btn = Tk::Tile::Button.new(@toolbar) { text "I"; style 'Toolbar.TButton'; command italic_btn_cmd }
+    @italic_btn = Tk::Tile::Button.new(@toolbar) { text "I"; style 'Italic.TButton'; command italic_btn_cmd }
     @italic_btn.pack(side: 'left', padx: 2, pady: 2)
-    @italic_btn.configure(font: [Theme::FONTS[:ui][0], Theme::FONTS[:ui][1], 'italic'])
 
     # separator between emphasis and headings
     Tk::Tile::Separator.new(@toolbar) { orient 'vertical' }.pack(side: 'left', fill: 'y', padx: 6, pady: 2)
@@ -721,6 +708,18 @@ class MarkdownEditor
     @popup_list.focus
   end
 
+  def dismiss_header_popup_at(x, y)
+    return unless @header_popup && @header_popup.exist?
+
+    left = @header_popup.winfo_rootx
+    top = @header_popup.winfo_rooty
+    right = left + @header_popup.winfo_width
+    bottom = top + @header_popup.winfo_height
+    return if x >= left && x <= right && y >= top && y <= bottom
+
+    close_header_popup
+  end
+
   def close_header_popup
     return unless @header_popup && @header_popup.exist?
 
@@ -754,6 +753,7 @@ class MarkdownEditor
   def insert_italic; @editor.insert_italic; end
 
   def insert_h1
+    return unless editing_allowed?
     @editor.text.edit_separator
     @editor.text.insert('insert linestart', "# ")
     line = @editor.text.index('insert').split('.')[0].to_i
@@ -766,6 +766,7 @@ class MarkdownEditor
   end
 
   def insert_h2
+    return unless editing_allowed?
     @editor.text.edit_separator
     @editor.text.insert('insert linestart', "## ")
     line = @editor.text.index('insert').split('.')[0].to_i
@@ -778,6 +779,7 @@ class MarkdownEditor
   end
 
   def insert_h3
+    return unless editing_allowed?
     @editor.text.edit_separator
     @editor.text.insert('insert linestart', "### ")
     line = @editor.text.index('insert').split('.')[0].to_i
@@ -790,6 +792,7 @@ class MarkdownEditor
   end
 
   def insert_h4
+    return unless editing_allowed?
     @editor.text.edit_separator
     @editor.text.insert('insert linestart', "#### ")
     line = @editor.text.index('insert').split('.')[0].to_i
@@ -802,6 +805,7 @@ class MarkdownEditor
   end
 
   def insert_h5
+    return unless editing_allowed?
     @editor.text.edit_separator
     @editor.text.insert('insert linestart', "##### ")
     line = @editor.text.index('insert').split('.')[0].to_i
@@ -814,6 +818,7 @@ class MarkdownEditor
   end
 
   def insert_h6
+    return unless editing_allowed?
     @editor.text.edit_separator
     @editor.text.insert('insert linestart', "###### ")
     line = @editor.text.index('insert').split('.')[0].to_i
@@ -826,14 +831,35 @@ class MarkdownEditor
   end
 
   def toggle_readonly
-    if @editor.text.cget('state') == 'normal'
+    if editing_allowed?
       @editor.text.state = 'disabled'
       @readonly_btn.state = 'pressed' if @readonly_btn
+      set_editing_controls(false)
     else
-      @editor.text.state = 'normal'
-      @readonly_btn.state = '!pressed' if @readonly_btn
+      enable_editing
     end
     update_current_header
+  end
+
+  def editing_allowed?
+    return true unless @editor && @editor.text.respond_to?(:cget)
+
+    @editor.text.cget('state').to_s != 'disabled'
+  rescue StandardError
+    true
+  end
+
+  def enable_editing
+    @editor.text.state = 'normal' if @editor && @editor.text
+    @readonly_btn.state = '!pressed' if @readonly_btn
+    set_editing_controls(true)
+  end
+
+  def set_editing_controls(enabled)
+    flag = enabled ? '!disabled' : 'disabled'
+    [@bold_btn, @italic_btn, @h1_btn, @h2_btn, @h3_btn, @h4_btn, @h5_btn, @h6_btn, @undo_btn, @redo_btn].each do |btn|
+      btn.state = flag if btn
+    end
   end
 
   def rotate_backups
@@ -864,7 +890,7 @@ class MarkdownEditor
 
   def new_file
     return unless confirm_discard_changes('creating a new document')
-    @editor.text.state = 'normal'
+    enable_editing
     @editor.text.delete('1.0', 'end')
     @editor.reset_auto_close_tracking
     @editor.text.edit_reset
@@ -894,7 +920,7 @@ class MarkdownEditor
       return
     end
 
-    @editor.text.state = 'normal'
+    enable_editing
     @editor.text.delete('1.0', 'end')
     @editor.text.value = content
     @editor.reset_auto_close_tracking
@@ -971,7 +997,7 @@ class MarkdownEditor
     content = File.read(path, encoding: 'UTF-8')
     meta = read_recovery_meta(path)
 
-    @editor.text.state = 'normal'
+    enable_editing
     @editor.text.delete('1.0', 'end')
     @editor.text.value = content
     @editor.reset_auto_close_tracking
@@ -1075,11 +1101,16 @@ class MarkdownEditor
     )
 
     Tk::Tile::Style.configure('Toolbar.TButton', font: ui_font, background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '1 2')
-    Tk::Tile::Style.map('Toolbar.TButton',
+    Tk::Tile::Style.configure('Bold.TButton', font: [ui_font[0], ui_font[1], 'bold'], background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '1 2')
+    Tk::Tile::Style.configure('Italic.TButton', font: [ui_font[0], ui_font[1], 'italic'], background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '1 2')
+    toolbar_button_map = {
       background: [:active, c[:button_hover], :pressed, c[:button_pressed]],
       bordercolor: [:active, c[:border], :focus, c[:accent]],
       foreground: [:active, c[:text_fg]]
-    )
+    }
+    Tk::Tile::Style.map('Toolbar.TButton', **toolbar_button_map)
+    Tk::Tile::Style.map('Bold.TButton', **toolbar_button_map)
+    Tk::Tile::Style.map('Italic.TButton', **toolbar_button_map)
 
     Tk::Tile::Style.configure('Menubar.TButton', font: ui_font, background: c[:window_bg], foreground: c[:text_fg], borderwidth: 0, relief: 'flat', focusthickness: 0, padding: "#{Theme::SPACING[:sm]} #{Theme::SPACING[:xs]}")
     Tk::Tile::Style.map('Menubar.TButton',

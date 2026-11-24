@@ -373,7 +373,17 @@ class EditorPane
     true
   end
 
+  def text_editable?
+    return true unless @text.respond_to?(:cget)
+
+    @text.cget('state').to_s != 'disabled'
+  rescue StandardError
+    true
+  end
+
   def insert_bold
+    return unless text_editable?
+
     @text.edit_separator
     if @text.tag_ranges('sel').any?
       @text.mark_set('temp_sel_end', 'sel.last')
@@ -393,6 +403,7 @@ class EditorPane
   end
 
   def insert_italic
+    return unless text_editable?
     @text.edit_separator
     if @text.tag_ranges('sel').any?
       @text.mark_set('temp_sel_end', 'sel.last')
@@ -470,6 +481,8 @@ class EditorPane
   end
 
   def undo_edit
+    return unless text_editable?
+
     begin
       @text.edit_undo
     rescue StandardError
@@ -479,6 +492,8 @@ class EditorPane
   end
 
   def redo_edit
+    return unless text_editable?
+
     begin
       @text.edit_redo
     rescue StandardError
@@ -519,8 +534,9 @@ class EditorPane
   end
 
   def move_line_up
-    current_line, current_col = @text.index('insert').split('.').map(&:to_i)
+    return unless text_editable?
 
+    current_line, current_col = @text.index('insert').split('.').map(&:to_i)
     has_selection = @text.tag_ranges('sel').any?
     if has_selection
       sel_start = @text.index('sel.first')
@@ -560,6 +576,8 @@ class EditorPane
   end
 
   def move_line_down
+    return unless text_editable?
+
     current_line, current_col = @text.index('insert').split('.').map(&:to_i)
     total_lines = @text.index('end').split('.')[0].to_i - 1
     return if current_line >= total_lines
@@ -597,6 +615,8 @@ class EditorPane
   end
 
   def duplicate_line
+    return unless text_editable?
+
     current_line = @text.index('insert').split('.')[0].to_i
     line_text = @text.get("#{current_line}.0", "#{current_line}.end")
 
