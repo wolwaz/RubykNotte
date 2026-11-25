@@ -295,8 +295,9 @@ class EditorPane
 
     paste_followup = proc { schedule_paste_followup; nil }
     @callback_refs << paste_followup
-    @text.bind('<<Paste>>', paste_followup)
-    @text.bind('<<PasteSelection>>', paste_followup)
+    # Ruby/Tk wraps this in <>, so <Paste> is the <<Paste>> virtual event.
+    @text.bind('<Paste>', paste_followup)
+    @text.bind('<PasteSelection>', paste_followup)
   end
 
   def register_auto_close_mark(expected)
