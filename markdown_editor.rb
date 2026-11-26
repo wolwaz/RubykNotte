@@ -500,12 +500,12 @@ class MarkdownEditor
     # Toolbar groups: emphasis | headings | undo/redo | read-only
     bold_btn_cmd = proc { me.insert_bold }
     @callback_refs << bold_btn_cmd
-    @bold_btn = Tk::Tile::Button.new(@toolbar) { text "B"; style 'Bold.TButton'; command bold_btn_cmd }
+    @bold_btn = Tk::Tile::Button.new(@toolbar) { text "B"; width 0; style 'Bold.TButton'; command bold_btn_cmd }
     @bold_btn.pack(side: 'left', padx: 2, pady: 2)
 
     italic_btn_cmd = proc { me.insert_italic }
     @callback_refs << italic_btn_cmd
-    @italic_btn = Tk::Tile::Button.new(@toolbar) { text "I"; style 'Italic.TButton'; command italic_btn_cmd }
+    @italic_btn = Tk::Tile::Button.new(@toolbar) { text "I"; width 0; style 'Italic.TButton'; command italic_btn_cmd }
     @italic_btn.pack(side: 'left', padx: 2, pady: 2)
 
     # separator between emphasis and headings
@@ -513,34 +513,34 @@ class MarkdownEditor
 
     h1_btn_cmd = proc { me.insert_h1 }
     @callback_refs << h1_btn_cmd
-    @h1_btn = Tk::Tile::Button.new(@toolbar) { text "H1"; style 'Toolbar.TButton'; command h1_btn_cmd }
+    @h1_btn = Tk::Tile::Button.new(@toolbar) { text "H1"; width 0; style 'Format.TButton'; command h1_btn_cmd }
     @h1_btn.pack(side: 'left', padx: 1, pady: 2)
 
     h2_btn_cmd = proc { me.insert_h2 }
     @callback_refs << h2_btn_cmd
-    @h2_btn = Tk::Tile::Button.new(@toolbar) { text "H2"; style 'Toolbar.TButton'; command h2_btn_cmd }
+    @h2_btn = Tk::Tile::Button.new(@toolbar) { text "H2"; width 0; style 'Format.TButton'; command h2_btn_cmd }
     @h2_btn.pack(side: 'left', padx: 1, pady: 2)
 
     h3_btn_cmd = proc { me.insert_h3 }
     @callback_refs << h3_btn_cmd
-    @h3_btn = Tk::Tile::Button.new(@toolbar) { text "H3"; style 'Toolbar.TButton'; command h3_btn_cmd }
+    @h3_btn = Tk::Tile::Button.new(@toolbar) { text "H3"; width 0; style 'Format.TButton'; command h3_btn_cmd }
     @h3_btn.pack(side: 'left', padx: 1, pady: 2)
 
     Tk::Tile::Separator.new(@toolbar) { orient 'vertical' }.pack(side: 'left', fill: 'y', padx: 6, pady: 2)
 
     h4_btn_cmd = proc { me.insert_h4 }
     @callback_refs << h4_btn_cmd
-    @h4_btn = Tk::Tile::Button.new(@toolbar) { text "H4"; style 'Toolbar.TButton'; command h4_btn_cmd }
+    @h4_btn = Tk::Tile::Button.new(@toolbar) { text "H4"; width 0; style 'Format.TButton'; command h4_btn_cmd }
     @h4_btn.pack(side: 'left', padx: 1, pady: 2)
 
     h5_btn_cmd = proc { me.insert_h5 }
     @callback_refs << h5_btn_cmd
-    @h5_btn = Tk::Tile::Button.new(@toolbar) { text "H5"; style 'Toolbar.TButton'; command h5_btn_cmd }
+    @h5_btn = Tk::Tile::Button.new(@toolbar) { text "H5"; width 0; style 'Format.TButton'; command h5_btn_cmd }
     @h5_btn.pack(side: 'left', padx: 1, pady: 2)
 
     h6_btn_cmd = proc { me.insert_h6 }
     @callback_refs << h6_btn_cmd
-    @h6_btn = Tk::Tile::Button.new(@toolbar) { text "H6"; style 'Toolbar.TButton'; command h6_btn_cmd }
+    @h6_btn = Tk::Tile::Button.new(@toolbar) { text "H6"; width 0; style 'Format.TButton'; command h6_btn_cmd }
     @h6_btn.pack(side: 'left', padx: 1, pady: 2)
 
     Tk::Tile::Separator.new(@toolbar) { orient 'vertical' }.pack(side: 'left', fill: 'y', padx: 6, pady: 2)
@@ -1101,14 +1101,16 @@ class MarkdownEditor
     )
 
     Tk::Tile::Style.configure('Toolbar.TButton', font: ui_font, background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '1 2')
-    Tk::Tile::Style.configure('Bold.TButton', font: [ui_font[0], ui_font[1], 'bold'], background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '1 2')
-    Tk::Tile::Style.configure('Italic.TButton', font: [ui_font[0], ui_font[1], 'italic'], background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '1 2')
+    Tk::Tile::Style.configure('Format.TButton', font: ui_font, background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '4 1', width: 0)
+    Tk::Tile::Style.configure('Bold.TButton', font: [ui_font[0], ui_font[1], 'bold'], background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '4 1', width: 0)
+    Tk::Tile::Style.configure('Italic.TButton', font: [ui_font[0], ui_font[1], 'italic'], background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '4 1', width: 0)
     toolbar_button_map = {
       background: [:active, c[:button_hover], :pressed, c[:button_pressed]],
       bordercolor: [:active, c[:border], :focus, c[:accent]],
       foreground: [:active, c[:text_fg]]
     }
     Tk::Tile::Style.map('Toolbar.TButton', **toolbar_button_map)
+    Tk::Tile::Style.map('Format.TButton', **toolbar_button_map)
     Tk::Tile::Style.map('Bold.TButton', **toolbar_button_map)
     Tk::Tile::Style.map('Italic.TButton', **toolbar_button_map)
 
