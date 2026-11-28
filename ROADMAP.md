@@ -15,9 +15,11 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 ---
 
-## Current release: v0.5.0
+## Current release: v0.5
 
-UI consistency pass on top of v0.4.3. Menu and toolbar are distinct, current heading lives in the status bar, a neutral Light theme is available, custom dialogs follow the theme, and the fake single tab is gone. Window title is `filename — RubykNotte`.
+`main` has the v0.5.0 UI pass: menu and toolbar are distinct, the current heading lives in the status bar, a neutral Light theme is available, custom dialogs follow the theme, and the fake single tab is gone. The window title is `filename — RubykNotte`.
+
+`v0.5-split` is the rest of this release. The editor is split into modules, and the paths that could drop an edit, point Save As at the wrong file, or refuse to start are closed. No new writing subsystem yet.
 
 ### Already in place
 
@@ -26,42 +28,48 @@ UI consistency pass on top of v0.4.3. Menu and toolbar are distinct, current hea
 - [x] Centralized theme module (Sepia, Dark, Light) + Clam ttk base styling
 - [x] Line-based Markdown highlight: H1–H6, bold, italic, bold+italic, inline code, strikethrough, blockquotes, horizontal rules
 - [x] Find / Replace (forward, backward, wrap, replace, replace all, regex, match case)
-- [x] Header navigation popup (H1–H6)
+- [x] Header navigation popup (H1–H6), including close on a click outside the list
 - [x] Status bar: words, characters, reading-time estimate, current heading, filename, Edit / Read-Only
 - [x] Zoom, adjustable line spacing, and editor padding
 - [x] Go to Line
 
 #### Editing comfort
-- [x] Bold / italic shortcuts and toolbar actions (B/I use bold/italic fonts)
-- [x] H1–H6 toolbar insertion (grouped)
+- [x] Bold / italic shortcuts and toolbar actions (B/I use bold/italic fonts, and size to the label)
+- [x] H1–H6 toolbar insertion (grouped, and sized to the label)
 - [x] List continuation (`-`, `*`, `+`, numbered)
-- [x] Auto-pairing for `*`, `` ` ``, `[]`, `()` with mark tracking (`*` / `` ` `` always scaffold)
+- [x] Auto-pairing for `*`, `` ` ``, `[]`, `()` with mark tracking. `*` / `` ` `` scaffold, except a space typed between a line-start `*` pair, which drops that closer
 - [x] Arrow-key skip over Markdown delimiters
-- [x] Move line / block up–down; duplicate line
+- [x] Move line / block up–down; duplicate line. A move that starts on line 1 is refused, and the heading cache is rebuilt immediately
 - [x] Manual `edit_separator` boundaries around major edits
-- [x] Save As with overwrite confirmation
+- [x] Save As with overwrite confirmation. A failed write does not change the open path
 - [x] Horizontal-rule Enter shortcut from a scaffolded `***` pair
-- [x] Undo / Redo on the toolbar
+- [x] Undo / Redo on the toolbar. Both mark the document dirty
+- [x] Read-only disables the editing buttons and ignores edit commands until New, Open, or Restore
 
 #### Safety (baseline)
 - [x] Emergency crash recovery under `~/.markdown_editor_backups/`
 - [x] Atomic backup write; primary + `.bak` rotation (including on startup)
+- [x] Recovery text and sidecar are both written before either live file is replaced
+- [x] Exclusive recovery lock, so a second window does not overwrite the first
+- [x] A save deletes a recovery only when the sidecar shows that save owns it
 - [x] Open Recovery Backup menu action (does not rotate away the chosen file)
 - [x] Crash handler attempts emergency save before exit
 - [x] Unsaved-changes prompt on Quit, New, Open, and Recovery
+- [x] Undo, redo, and paste mark the document dirty and refresh highlighting
 
 #### Engineering
+- [x] Modules: `tknote.rb` launches; `markdown_editor.rb`, `editor_pane.rb`, `markdown_highlighter.rb`, `find_replace_dialog.rb`, `theme.rb`, and `user_settings.rb` hold the app. Load from `lib/` or the script directory
 - [x] Regression suite (Minitest) loadable without GUI
-- [x] CI: Ruby syntax check + regression tests
+- [x] CI: syntax check of the launcher and every module, then the regression tests
 - [x] Docs under `doc/` (architecture, event flow, parser, limitations, testing)
 
 ### Still rough (known gaps)
 
-- [ ] Find/Replace edge cases (empty regex matches, find-in-selection)
+- [ ] Find in a selection, and a visible match counter. Zero-width replace and "replace only the real current match" are done
 - [ ] Nested mixed emphasis inside other spans remains limited
-- [ ] Header popup reliability across platforms (outside-click close still weak)
-- [ ] Multi-line selection edge cases when moving lines
-- [x] Theme, font size, spacing, and padding persist across restarts (`v0.4.1`)
+- [ ] Header popup has no type-ahead. Outside-click close is done
+- [ ] Multi-line selection is not kept perfectly across a line move
+- [ ] CI never opens a real Tk window, and it still pins Ruby 4.0.5
 - [ ] Multi-tab (notebook removed from single-file chrome; can return later)
 
 ---
@@ -73,19 +81,46 @@ Goal: make the current surface trustworthy. No big new subsystems until these fe
 ### Reliability and safety
 
 - [x] Unsaved-change confirmation for New and Open
-- [ ] Clearer file read/write error messages and recovery paths
-- [ ] Systematic undo/redo checks after format, replace, paste, line move
-- [ ] Verify shortcuts on Linux / macOS / Windows (where Tk is available)
-- [ ] Optional idle autosave (separate from crash recovery), with simple on/off
-- [ ] Recovery folder cleanup (manual + optional size/age limits)
+- [x] Dirty state after undo, redo, and paste
+- [x] Atomic document save. Save As keeps the previous path when the write fails
+- [x] Recovery lock, atomic text-plus-sidecar write, and an ownership check before delete
+- [ ] Clearer file read/write errors
+  - [ ] Name the path that failed, and say whether the open document was left unchanged
+  - [ ] A failed Open or Save returns to the editor instead of stopping it
+- [ ] Undo and redo for the remaining edit kinds
+  - [ ] Format, replace, paste, and line move each add one undo step
+  - [ ] Redo restores the same text and the same dirty flag
+- [ ] Shortcuts on Linux, macOS, and Windows, where Tk is available
+  - [ ] Record the key sequences Tk actually delivers for Ctrl+Shift+D, Ctrl+Plus, and the arrows
+  - [ ] Stop any of those sequences that still hit a Text-class binding
+- [ ] Optional idle autosave, separate from crash recovery
+  - [ ] On/off and an interval in the existing settings file
+  - [ ] Write next to the open file, not into `recovery.md`
+  - [ ] Skip read-only buffers, and skip an untitled buffer until it has a path
+- [ ] Recovery folder cleanup
+  - [ ] A manual delete that refuses to run while this window holds the lock
+  - [ ] An optional age limit, off by default
 
 ### Editor polish
 
-- [ ] Harden Find/Replace (empty matches, selection scope, match counter)
+- [x] Zero-width regex replace inserts at the cursor
+- [x] Replace Current changes a selection only when it is the current match, and expands regex captures
+- [x] Find Next starts at the cursor, or just after the current selection
+- [x] Bold and italic leave the cursor after the closing marks
 - [x] Triple-asterisk bold+italic highlighting (nested mixed spans still limited)
-- [ ] Header popup: reliable outside-click close, keyboard type-ahead if cheap
-- [ ] Preserve selection more consistently on line/block move
-- [ ] Empty-line duplicate behavior remains predictable
+- [x] Header popup closes on an outside click
+- [x] Formatting buttons shrink to their labels
+- [ ] Find / Replace, the rest of it
+  - [ ] Limit find and replace to the current selection
+  - [ ] Show which match this is, as "n of m"
+- [ ] Header popup type-ahead
+  - [ ] Typing jumps to the first heading with that prefix
+  - [ ] Do not add a second search field unless the prefix jump is not enough
+- [ ] Line and block move
+  - [x] Refuse a move that would leave the document
+  - [x] Rebuild the heading cache immediately
+  - [ ] Keep a multi-line selection on the moved lines
+- [ ] Empty-line duplicate stays a single blank line, including at the end of the file
 
 ### UI consistency
 
@@ -98,6 +133,8 @@ Goal: make the current surface trustworthy. No big new subsystems until these fe
 - [x] Persist last theme, font size, spacing, and padding locally (`v0.4.1`)
 - [x] Menu buttons flat at rest; toolbar buttons keep border; separator between bars (`v0.5.0`)
 - [x] Current heading in status bar; filename in title and status (`v0.5.0`)
+- [x] Read-only locks editing buttons and commands (`v0.5-split`)
+- [x] B, I, and H1–H6 use natural width instead of the clam 11-character minimum (`v0.5-split`)
 
 ### Configuration foundation
 
@@ -105,6 +142,14 @@ Goal: make the current surface trustworthy. No big new subsystems until these fe
 - [x] Persist theme, font size, line spacing, and editor padding across restarts (`v0.4.1`)
 - [x] Keep settings storage simple, local, and easy to extend later
 - [x] Avoid coupling settings persistence to any future plugin/modular system
+
+### Engineering
+
+- [x] Split the editor out of the single launcher file (`v0.5-split`)
+- [ ] CI
+  - [ ] Move the Ruby pin from 4.0.5 to 4.0.8, or a newer 4.0 patch that still runs the suite
+  - [ ] Keep the suite headless
+  - [ ] Add a short manual checklist for real Tk: startup, paste, undo dirty state, headings popup, read-only
 
 ---
 
@@ -114,13 +159,28 @@ Only after near-term stability is in good shape.
 
 - [x] Runtime font size (zoom) and line spacing
 - [ ] Configurable editor font family (still hardcoded to Noto Sans)
+  - [ ] Offer a short list, with Noto Sans kept as the default
+  - [ ] Save the choice in the existing settings file
+  - [ ] Apply it to the text widget without reloading the document
 - [x] Adjustable editor padding
 - [ ] Reading-width presets: Narrow / Comfortable / Wide / Full
+  - [ ] Change the measure on screen only. Do not rewrite the file
+  - [ ] Remember the last preset
 - [ ] Focus mode (hide nonessential chrome)
+  - [ ] Hide the menu, toolbar, and status bar
+  - [ ] One keystroke leaves it, and the same keystroke enters it
 - [ ] Fullscreen writing mode
+  - [ ] Use the window manager's fullscreen
+  - [ ] Leave it independent of focus mode, so fullscreen can keep the toolbar
 - [ ] Typewriter scrolling (active line near center)
+  - [ ] After an edit, scroll so the caret stays near the vertical center
+  - [ ] A View menu item turns it off
 - [ ] Configurable word wrap
+  - [ ] Word, character, or off
+  - [ ] Persist the choice
 - [ ] Stronger current-line / selection visibility
+  - [ ] A quiet current-line background that still works in all three themes
+  - [ ] Do not restyle the selection away from the theme's selection color
 
 ---
 
@@ -136,11 +196,23 @@ Supports the “large Markdown” goal without leaving plain files.
   - [ ] TODO list
   - [ ] Design the sidebar so additional panels can be added later without making it permanently cluttered
   - [ ] Allow the sidebar to collapse to maximize editor space
+  - [ ] First version reuses the heading cache and the existing find dialog. No new document model
 - [ ] Searchable quick-jump-to-heading
+  - [ ] Filter the existing heading cache as the user types
+  - [ ] Enter jumps and closes. Escape closes without moving
 - [ ] Heading fold / unfold (and fold-to-level)
+  - [ ] Fold the body under one heading
+  - [ ] Fold everything below a chosen level
+  - [ ] Unfolding changes the view only, never the file
 - [ ] Back / forward navigation history
+  - [ ] Record heading jumps and go-to-line
+  - [ ] Two shortcuts, and a cap so the list cannot grow without limit
 - [ ] Simple bookmarks
+  - [ ] Store file path plus line in the local settings, or a sidecar next to the file
+  - [ ] A bookmark is invalid, not fatal, when the line no longer exists
 - [ ] Search match counters and clearer result navigation
+  - [ ] Same "n of m" as the near-term find work
+  - [ ] Next and previous wrap, and say when they wrap
 
 The sidebar is intentionally a **future subsystem**, not a near-term release requirement. Its initial purpose is to bring existing navigation and editing tools into one collapsible workspace, while leaving room for additional panels later.
 
@@ -153,12 +225,22 @@ Stay line-friendly and performance-aware; avoid a full CommonMark rewrite unless
 - [x] H1–H6, bold, italic, bold+italic
 - [x] Basic list continuation and auto-pairing
 - [x] Inline code, blockquotes, horizontal rules
-- [ ] Highlight links, images, fenced code, lists, task lists, tables
+- [ ] Highlight more syntax, in this order, still line-local
+  - [ ] Lists and task lists
+  - [ ] Links
+  - [ ] Fenced code, which is the first one allowed to look at a start line and an end line
+  - [ ] Tables and images after those three are solid
 - [ ] Styled Raw mode (editable Markdown with quieter syntax)
 - [ ] Nested list continuation
+  - [ ] Enter keeps the indent and the marker
+  - [ ] Enter on an empty item removes that item instead of making another blank one
 - [ ] Better paired-symbol deletion
+  - [ ] Backspace between an auto-inserted pair removes both sides
+  - [ ] Do not delete a pair the user typed by hand unless the closer is still the tracked one
 - [ ] Small helpers: link insert, image insert, simple table scaffold
 - [ ] Task-list toggle
+  - [ ] One shortcut flips `- [ ]` and `- [x]` on the current line
+  - [ ] It does nothing on a line that is not a task
 - [ ] TOC generation into the document
 - [ ] Optional footnotes if they stay lightweight
 
@@ -204,8 +286,13 @@ Aligned with planners/writers; still no cloud and no proprietary store.
 
 ### Settings
 
-- [ ] Local settings file (theme, font, spacing, recovery options, confirmations)
+- [x] Local settings file for theme, font size, line spacing, and padding (`v0.4.1`)
+- [ ] Extend that same file
+  - [ ] Recovery on/off, autosave interval, and confirmation toggles
+  - [ ] Font family, wrap, and reading-width preset when those exist
 - [ ] Shortcut viewer; customizable bindings only if complexity stays low
+  - [ ] A read-only list of the current bindings first
+  - [ ] Custom bindings only after that list is correct on each platform
 
 ---
 
@@ -216,10 +303,11 @@ Crash recovery in v0.3.0 is a floor, not the ceiling.
 - [x] Emergency / idle backup to recovery files
 - [x] Crash-time emergency save attempt
 - [x] Unsaved-change confirmation on New / Open / Recovery / Quit
-- [ ] User-facing autosave options (interval, enable/disable)
+- [x] Exclusive lock, atomic sidecar, and delete-only-if-owned (`v0.5-split`)
+- [ ] User-facing autosave options (interval, enable/disable). Steps are under near-term reliability
 - [ ] Optional rotating autosave slots per file
 - [ ] Short local version history for the active file
-- [ ] Recovery cleanup tools
+- [ ] Recovery cleanup tools. Steps are under near-term reliability
 
 ---
 
