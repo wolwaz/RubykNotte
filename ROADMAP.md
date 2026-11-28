@@ -70,7 +70,7 @@ Features are added only when they help writing, planning, editing, safety, navig
 - [ ] Header popup has no type-ahead. Outside-click close is done
 - [ ] Multi-line selection is not kept perfectly across a line move
 - [ ] CI never opens a real Tk window, and it still pins Ruby 4.0.5
-- [ ] Multi-tab (notebook removed from single-file chrome; can return later)
+- [ ] Multi-tab. Needed later for companion files, together with split screen and a file tree. Not part of this release
 
 ---
 
@@ -93,13 +93,11 @@ Goal: make the current surface trustworthy. No big new subsystems until these fe
 - [ ] Shortcuts on Linux, macOS, and Windows, where Tk is available
   - [ ] Record the key sequences Tk actually delivers for Ctrl+Shift+D, Ctrl+Plus, and the arrows
   - [ ] Stop any of those sequences that still hit a Text-class binding
-- [ ] Optional idle autosave, separate from crash recovery
-  - [ ] On/off and an interval in the existing settings file
-  - [ ] Write next to the open file, not into `recovery.md`
-  - [ ] Skip read-only buffers, and skip an untitled buffer until it has a path
 - [ ] Recovery folder cleanup
   - [ ] A manual delete that refuses to run while this window holds the lock
   - [ ] An optional age limit, off by default
+
+Autosave is not part of this pass. Crash recovery already covers a crash. The extra autosave belongs with snapshots and diff, and it waits until that work starts.
 
 ### Editor polish
 
@@ -252,7 +250,7 @@ Preview must stay **debounced** and independent of the typing path.
 
 - [ ] Rendered Markdown preview
 - [ ] Raw / Styled Raw / Rendered modes
-- [ ] Simple split (horizontal or vertical)
+- [ ] Simple split (horizontal or vertical). Also a prerequisite for companion files, not only for preview
 - [ ] Optional multiple views of one file (only if memory stays sane)
 - [ ] Save/restore simple layout state locally
 
@@ -262,12 +260,20 @@ Preview must stay **debounced** and independent of the typing path.
 
 Aligned with planners/writers; still no cloud and no proprietary store.
 
-### Companion files and light workspace
+### Companion files
 
-- [ ] Convention such as `[name]_companion_[n].md`
-- [ ] Optional open of companions with a main file
-- [ ] Companion roles as ordinary Markdown (Characters, Timeline, Research, …)
-- [ ] Lazy-load hidden companions when possible
+Wanted, but advanced. Not until more than one file can be open and visible.
+
+- [ ] Tabs, so more than one Markdown file stays open
+- [ ] Split screen, so two of those files can be on screen together
+- [ ] A file tree for the folder
+  - [ ] Show the files
+  - [ ] Sort them
+  - [ ] Open a file from the tree into a tab
+- [ ] Companion grouping on top of that tree
+  - [ ] Companions stay ordinary Markdown. No special file format
+  - [ ] A main file can sit beside related notes (characters, timeline, research, and so on)
+  - [ ] The tree shows that group without hiding the rest of the folder
 
 ### Optional metadata
 
@@ -280,33 +286,58 @@ Aligned with planners/writers; still no cloud and no proprietary store.
 - [x] Whole-document word / char / reading-time stats
 - [ ] Selection and session word counts
 - [ ] Optional daily writing goal
-- [ ] Local snapshots (not a full VCS)
-- [ ] Simple diff between snapshots
 - [ ] Lightweight TODO / annotation markers in Markdown itself
+
+History (autosave, snapshots, and diff) is specified in the next section. It is one feature, and it is not part of the stats work.
 
 ### Settings
 
 - [x] Local settings file for theme, font size, line spacing, and padding (`v0.4.1`)
 - [ ] Extend that same file
-  - [ ] Recovery on/off, autosave interval, and confirmation toggles
+  - [ ] Recovery on/off and confirmation toggles
   - [ ] Font family, wrap, and reading-width preset when those exist
+  - [ ] The snapshot change threshold, but only when history is built
 - [ ] Shortcut viewer; customizable bindings only if complexity stays low
   - [ ] A read-only list of the current bindings first
   - [ ] Custom bindings only after that list is correct on each platform
 
 ---
 
+## Later — history (autosave, snapshots, diff)
+
+Not this release. These three ship together. Crash recovery stays the crash net and is not replaced by this.
+
+The extra autosave exists to produce snapshots. Diff is how those snapshots are read. There is no diff view until a snapshot exists, and there is no snapshot setting until this work starts.
+
+- [ ] Change threshold
+  - [ ] The user chooses how much text must change before a new snapshot is kept
+  - [ ] Store it in the existing settings file
+  - [ ] Do not add the setting on its own, ahead of snapshots
+- [ ] Snapshots of the open file
+  - [ ] Local copies only. Not a version-control system
+  - [ ] The autosave creates one after the threshold is crossed
+  - [ ] One manual command can keep a snapshot too, if it stays a single command
+  - [ ] Restore puts that text back and leaves the document unsaved
+- [ ] Autosave
+  - [ ] On/off
+  - [ ] Writes a snapshot. It does not overwrite the user's file, and it does not write `recovery.md`
+  - [ ] Skips a read-only buffer, and skips an untitled buffer until it has a path
+- [ ] Diff
+  - [ ] Compare the current buffer with a snapshot
+  - [ ] Compare two snapshots
+  - [ ] Built after the snapshot list exists
+
+---
+
 ## Safety roadmap (beyond crash recovery)
 
-Crash recovery in v0.3.0 is a floor, not the ceiling.
+Crash recovery is the floor. The history feature above is the next safety work, and it is not started yet.
 
 - [x] Emergency / idle backup to recovery files
 - [x] Crash-time emergency save attempt
 - [x] Unsaved-change confirmation on New / Open / Recovery / Quit
 - [x] Exclusive lock, atomic sidecar, and delete-only-if-owned (`v0.5-split`)
-- [ ] User-facing autosave options (interval, enable/disable). Steps are under near-term reliability
-- [ ] Optional rotating autosave slots per file
-- [ ] Short local version history for the active file
+- [ ] History: threshold, autosave, snapshots, and diff. Specified above. Not now
 - [ ] Recovery cleanup tools. Steps are under near-term reliability
 
 ---
