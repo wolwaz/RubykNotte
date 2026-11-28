@@ -3,13 +3,10 @@
 require 'minitest/autorun'
 require 'tempfile'
 require 'tmpdir'
+require 'rbconfig'
 
-# Load application classes without starting Tk or opening a GUI window.
-source = File.read(File.expand_path('../tknote.rb', __dir__))
-source = source.sub(/\Arequire 'tk'\s*/, '')
-source = source.sub(/\Arequire 'tkextlib\/tile'\s*/, '')
-source = source.sub(/\n# 5\. APP ENTRY POINT WITH CRASH HANDLER.*\z/m, '')
-
+# Stub Tk before loading the application modules so the classes can be
+# defined without a real GUI.
 module Tk
   def self.messageBox(**_kwargs)
     'ok'
@@ -24,7 +21,20 @@ module Tk
   end
 end
 
-Object.class_eval(source, __FILE__, 1)
+# Locate the modules. Prefer lib/ next to the project root, otherwise the root.
+test_dir = File.expand_path(__dir__)
+root_dir = File.expand_path('..', test_dir)
+lib_dir = File.join(root_dir, 'lib')
+load_dir = Dir.exist?(lib_dir) ? lib_dir : root_dir
+
+$LOAD_PATH.unshift(load_dir) unless $LOAD_PATH.include?(load_dir)
+
+require 'theme'
+require 'user_settings'
+require 'markdown_highlighter'
+require 'find_replace_dialog'
+require 'editor_pane'
+require 'markdown_editor'
 
 class FakeText
   attr_accessor :state
@@ -36,6 +46,7 @@ class FakeText
     @selection = nil
     @state = 'normal'
     @applied_tags = []
+    @marks = {}
   end
 
   def value=(new_value)
@@ -43,6 +54,7 @@ class FakeText
     @cursor = 0
     @selection = nil
     @applied_tags = []
+    @marks = {}
   end
 
   def get(start_index, end_index)
@@ -65,8 +77,11 @@ class FakeText
 
   def insert(index, string)
     offset = content_offset(index)
-    @value = @value[0...offset] + string.to_s + @value[offset..]
-    @cursor = offset + string.to_s.length
+    text = string.to_s
+    @value = @value[0...offset] + text + @value[offset..]
+    shift = text.length
+    @marks.each_key { |name| @marks[name] += shift if @marks[name] >= offset }
+    @cursor = offset + shift
   end
 
   def replace(start_index, end_index, string)
@@ -81,9 +96,22 @@ class FakeText
   end
 
   def mark_set(mark, index)
-    raise ArgumentError, "Unsupported mark #{mark}" unless mark == 'insert'
+    offset = offset_for(index)
+    if mark == 'insert'
+      @cursor = offset
+    else
+      @marks[mark] = offset
+    end
+  end
 
-    @cursor = offset_for(index)
+  def mark_unset(mark)
+    @marks.delete(mark)
+  end
+
+  def mark_gravity(_mark, _direction = nil); end
+
+  def mark_names
+    @marks.keys
   end
 
   def see(_index); end
@@ -169,6 +197,8 @@ class FakeText
 
       @selection[1]
     else
+      return @marks[index] if @marks.key?(index)
+
       if (match = /\A(\d+)\.(\d+)\z/.match(index))
         line = match[1].to_i
         column = match[2].to_i
@@ -278,6 +308,27 @@ class FindReplaceRegressionTest < Minitest::Test
     assert_equal '1.16', editor.text.index('sel.last')
   end
 
+  def test_forward_find_keeps_a_match_that_starts_at_the_cursor
+    editor = FakeEditor.new('apple apple')
+    dialog = FindReplaceDialog.allocate
+    dialog.instance_variable_set(:@editor, editor)
+    dialog.instance_variable_set(:@text, editor.text)
+    dialog.instance_variable_set(:@find_entry, Struct.new(:value).new('apple'))
+    dialog.instance_variable_set(:@match_case, Struct.new(:value).new('0'))
+    dialog.instance_variable_set(:@use_regex, Struct.new(:value).new('0'))
+
+    editor.text.mark_set('insert', '1.0')
+    dialog.find(:forward)
+
+    assert_equal '1.0', editor.text.index('sel.first')
+    assert_equal '1.5', editor.text.index('sel.last')
+
+    dialog.find(:forward)
+
+    assert_equal '1.6', editor.text.index('sel.first')
+    assert_equal '1.11', editor.text.index('sel.last')
+  end
+
   def test_replace_current_marks_the_document_dirty
     editor = FakeEditor.new('alpha')
     editor.text.tag_add('sel', '1.0', '1.5')
@@ -286,13 +337,74 @@ class FindReplaceRegressionTest < Minitest::Test
     dialog = FindReplaceDialog.allocate
     dialog.instance_variable_set(:@editor, editor)
     dialog.instance_variable_set(:@text, editor.text)
+    dialog.instance_variable_set(:@find_entry, Struct.new(:value).new('alpha'))
     dialog.instance_variable_set(:@replace_entry, Struct.new(:value).new('beta'))
+    dialog.instance_variable_set(:@match_case, Struct.new(:value).new('0'))
+    dialog.instance_variable_set(:@use_regex, Struct.new(:value).new('0'))
     dialog.define_singleton_method(:find) { |_direction| }
 
     dialog.replace_current
 
     assert marked
     assert_equal 'beta', editor.text.value
+  end
+
+  def test_replace_current_does_not_replace_a_different_selection
+    editor = FakeEditor.new('banana')
+    editor.text.tag_add('sel', '1.0', '1.6')
+    marked = false
+    searched = false
+    editor.app.define_singleton_method(:mark_modified) { marked = true }
+    dialog = FindReplaceDialog.allocate
+    dialog.instance_variable_set(:@editor, editor)
+    dialog.instance_variable_set(:@text, editor.text)
+    dialog.instance_variable_set(:@find_entry, Struct.new(:value).new('apple'))
+    dialog.instance_variable_set(:@replace_entry, Struct.new(:value).new('pear'))
+    dialog.instance_variable_set(:@match_case, Struct.new(:value).new('0'))
+    dialog.instance_variable_set(:@use_regex, Struct.new(:value).new('0'))
+    dialog.define_singleton_method(:find) { |_direction| searched = true }
+
+    dialog.replace_current
+
+    refute marked
+    assert searched
+    assert_equal 'banana', editor.text.value
+  end
+
+  def test_regex_replace_current_expands_a_capture
+    editor = FakeEditor.new('ab')
+    editor.text.tag_add('sel', '1.0', '1.2')
+    editor.app.define_singleton_method(:mark_modified) {}
+    dialog = FindReplaceDialog.allocate
+    dialog.instance_variable_set(:@editor, editor)
+    dialog.instance_variable_set(:@text, editor.text)
+    dialog.instance_variable_set(:@find_entry, Struct.new(:value).new('a(b)'))
+    dialog.instance_variable_set(:@replace_entry, Struct.new(:value).new('\1'))
+    dialog.instance_variable_set(:@match_case, Struct.new(:value).new('1'))
+    dialog.instance_variable_set(:@use_regex, Struct.new(:value).new('1'))
+    dialog.define_singleton_method(:find) { |_direction| }
+
+    dialog.replace_current
+
+    assert_equal 'b', editor.text.value
+  end
+
+  def test_zero_width_replace_inserts_at_the_cursor
+    editor = FakeEditor.new('a')
+    editor.text.mark_set('insert', '1.0')
+    editor.app.define_singleton_method(:mark_modified) {}
+    dialog = FindReplaceDialog.allocate
+    dialog.instance_variable_set(:@editor, editor)
+    dialog.instance_variable_set(:@text, editor.text)
+    dialog.instance_variable_set(:@find_entry, Struct.new(:value).new('(?=a)'))
+    dialog.instance_variable_set(:@replace_entry, Struct.new(:value).new('X'))
+    dialog.instance_variable_set(:@match_case, Struct.new(:value).new('1'))
+    dialog.instance_variable_set(:@use_regex, Struct.new(:value).new('1'))
+    dialog.define_singleton_method(:find) { |_direction| }
+
+    dialog.replace_current
+
+    assert_equal 'Xa', editor.text.value
   end
 
   def test_replace_all_marks_dirty_only_when_text_changes
@@ -339,6 +451,8 @@ class EditorPaneRegressionTest < Minitest::Test
     pane.instance_variable_set(:@app, app)
     pane.instance_variable_set(:@highlighter, Object.new)
     pane.instance_variable_get(:@highlighter).define_singleton_method(:parse_line) { |_line_num| }
+    pane.instance_variable_get(:@highlighter).define_singleton_method(:rebuild_headers_cache) {}
+    app.define_singleton_method(:update_current_header) {}
 
     text.mark_set('insert', '2.0')
     pane.duplicate_line
@@ -356,6 +470,8 @@ class EditorPaneRegressionTest < Minitest::Test
     pane.instance_variable_set(:@app, app)
     pane.instance_variable_set(:@highlighter, Object.new)
     pane.instance_variable_get(:@highlighter).define_singleton_method(:parse_line) { |_line_num| }
+    pane.instance_variable_get(:@highlighter).define_singleton_method(:rebuild_headers_cache) {}
+    app.define_singleton_method(:update_current_header) {}
 
     text.mark_set('insert', '1.0')
     pane.duplicate_line
@@ -374,6 +490,8 @@ class EditorPaneRegressionTest < Minitest::Test
     pane.instance_variable_set(:@app, app)
     pane.instance_variable_set(:@highlighter, Object.new)
     pane.instance_variable_get(:@highlighter).define_singleton_method(:parse_line) { |_line_num| }
+    pane.instance_variable_get(:@highlighter).define_singleton_method(:rebuild_headers_cache) {}
+    app.define_singleton_method(:update_current_header) {}
 
     text.mark_set('insert', '2.0')
     pane.move_line_up
@@ -381,6 +499,57 @@ class EditorPaneRegressionTest < Minitest::Test
     assert marked
     assert_equal "beta\nalpha", text.value
     assert_equal '1.0', text.index('insert')
+  end
+
+  def test_bold_selection_leaves_the_cursor_after_the_closing_marks
+    pane = EditorPane.allocate
+    text = FakeText.new('say hello there')
+    app = Object.new
+    app.define_singleton_method(:mark_modified) {}
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    text.tag_add('sel', '1.4', '1.9')
+
+    pane.insert_bold
+
+    assert_equal 'say **hello** there', text.value
+    assert_equal '1.13', text.index('insert')
+  end
+
+  def test_move_line_up_stops_when_the_selection_includes_the_first_line
+    pane = EditorPane.allocate
+    text = FakeText.new("alpha\nbeta")
+    app = Object.new
+    app.define_singleton_method(:mark_modified) {}
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    pane.instance_variable_set(:@highlighter, Object.new)
+    text.tag_add('sel', '1.0', '2.4')
+    text.mark_set('insert', '2.0')
+
+    pane.move_line_up
+
+    assert_equal "alpha\nbeta", text.value
+  end
+
+  def test_move_line_up_rebuilds_the_heading_cache
+    pane = EditorPane.allocate
+    text = FakeText.new("# One\n# Two")
+    app = Object.new
+    app.define_singleton_method(:mark_modified) {}
+    app.define_singleton_method(:update_current_header) {}
+    highlighter = MarkdownHighlighter.new(text)
+    highlighter.rebuild_headers_cache
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    pane.instance_variable_set(:@highlighter, highlighter)
+    text.mark_set('insert', '2.0')
+
+    pane.move_line_up
+
+    assert_equal '# Two', text.get('1.0', '1.end')
+    assert_equal 'Two', highlighter.get_headers[0][:text]
+    assert_equal 'One', highlighter.get_headers[1][:text]
   end
 
   def test_hr_shortcut_drops_mirrored_asterisks
@@ -400,6 +569,73 @@ class EditorPaneRegressionTest < Minitest::Test
     pane.handle_return
 
     assert_equal '***', text.value
+  end
+
+  def test_undo_marks_the_document_dirty_and_refreshes
+    pane = EditorPane.allocate
+    text = FakeText.new('saved')
+    marked = false
+    refreshed = false
+    app = Object.new
+    app.define_singleton_method(:mark_modified) { marked = true }
+    app.define_singleton_method(:last_keypress_time=) { |_value| }
+    app.define_singleton_method(:update_current_header) { refreshed = true }
+    app.define_singleton_method(:update_status_left) {}
+    highlighter = Object.new
+    highlighter.define_singleton_method(:parse_current_line) {}
+    highlighter.define_singleton_method(:rebuild_headers_cache) {}
+    text.define_singleton_method(:edit_undo) { text.value = 'undone' }
+
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    pane.instance_variable_set(:@highlighter, highlighter)
+
+    pane.undo_edit
+
+    assert marked
+    assert refreshed
+    assert_equal 'undone', text.value
+  end
+
+  def test_undo_does_nothing_when_there_is_no_history
+    pane = EditorPane.allocate
+    text = FakeText.new('saved')
+    marked = false
+    app = Object.new
+    app.define_singleton_method(:mark_modified) { marked = true }
+    app.define_singleton_method(:last_keypress_time=) { |_value| }
+    text.define_singleton_method(:edit_undo) { raise 'nothing to undo' }
+
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+
+    pane.undo_edit
+
+    refute marked
+    assert_equal 'saved', text.value
+  end
+
+  def test_note_paste_marks_dirty_and_reparses
+    pane = EditorPane.allocate
+    text = FakeText.new('pasted')
+    marked = false
+    parsed = false
+    app = Object.new
+    app.define_singleton_method(:mark_modified) { marked = true }
+    app.define_singleton_method(:last_keypress_time=) { |_value| }
+    app.define_singleton_method(:update_header_list) {}
+    app.define_singleton_method(:update_status_left) {}
+    highlighter = Object.new
+    highlighter.define_singleton_method(:parse_entire_document) { parsed = true }
+
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    pane.instance_variable_set(:@highlighter, highlighter)
+
+    pane.note_paste
+
+    assert marked
+    assert parsed
   end
 end
 
@@ -483,7 +719,170 @@ class FileOperationRegressionTest < Minitest::Test
 
     assert_equal '', fake_editor.text.value
     refute editor.is_modified
-    assert_equal 'Untitled.md', notebook.configured_text
+    assert_equal 'Untitled.md', status_center.text
+  end
+
+  def test_space_after_a_line_start_star_drops_the_paired_closer
+    pane = EditorPane.allocate
+    text = FakeText.new
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@pending_line_star, false)
+    text.mark_set('insert', '1.0')
+
+    assert pane.line_start_insert?
+    text.insert('insert', '*')
+    pane.finish_symmetric_pair('*', true)
+    assert pane.prepare_line_start_star_space
+    text.insert('insert', ' ')
+
+    assert_equal '* ', text.value
+  end
+
+  def test_indented_line_start_star_also_drops_the_closer_on_space
+    pane = EditorPane.allocate
+    text = FakeText.new('  ')
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@pending_line_star, false)
+    text.mark_set('insert', '1.2')
+
+    assert pane.line_start_insert?
+    text.insert('insert', '*')
+    pane.finish_symmetric_pair('*', true)
+    assert pane.prepare_line_start_star_space
+    text.insert('insert', ' ')
+
+    assert_equal '  * ', text.value
+  end
+
+  def test_space_inside_a_mid_line_star_pair_keeps_the_closer
+    pane = EditorPane.allocate
+    text = FakeText.new('word ')
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@pending_line_star, false)
+    text.mark_set('insert', '1.5')
+
+    refute pane.line_start_insert?
+    text.insert('insert', '*')
+    pane.finish_symmetric_pair('*', false)
+    refute pane.prepare_line_start_star_space
+    text.insert('insert', ' ')
+
+    assert_equal 'word * *', text.value
+  end
+
+  def test_a_line_start_backtick_keeps_its_closer_when_space_is_typed
+    pane = EditorPane.allocate
+    text = FakeText.new
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@pending_line_star, false)
+    text.mark_set('insert', '1.0')
+    text.insert('insert', '`')
+    pane.finish_symmetric_pair('`', false)
+    refute pane.prepare_line_start_star_space
+    text.insert('insert', ' ')
+
+    assert_equal '` `', text.value
+  end
+
+  def test_auto_close_skips_only_while_the_expected_closer_is_still_there
+    pane = EditorPane.allocate
+    text = FakeText.new('()')
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@auto_close_marks, [])
+    pane.instance_variable_set(:@auto_close_seq, 0)
+    text.mark_set('insert', '1.1')
+    pane.register_auto_close_mark(')')
+
+    assert pane.consume_auto_close_mark(')')
+    assert_empty pane.instance_variable_get(:@auto_close_marks)
+
+    text = FakeText.new('(]')
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@auto_close_marks, [])
+    pane.instance_variable_set(:@auto_close_seq, 0)
+    text.mark_set('insert', '1.1')
+    pane.register_auto_close_mark(')')
+
+    refute pane.consume_auto_close_mark(']')
+    refute pane.consume_auto_close_mark(')')
+    assert_equal 1, pane.instance_variable_get(:@auto_close_marks).size
+  end
+
+  def test_insert_bold_does_nothing_when_the_text_is_read_only
+    pane = EditorPane.allocate
+    text = FakeText.new('hello')
+    text.define_singleton_method(:cget) { |key| key == 'state' ? 'disabled' : nil }
+    app = Object.new
+    app.define_singleton_method(:mark_modified) { flunk 'read-only edit marked the document dirty' }
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    text.mark_set('insert', '1.5')
+
+    pane.insert_bold
+
+    assert_equal 'hello', text.value
+  end
+
+  def test_enable_editing_releases_the_read_only_button_and_toolbar
+    editor = MarkdownEditor.allocate
+    text = FakeText.new
+    text.state = 'disabled'
+    fake = Object.new
+    fake.define_singleton_method(:text) { text }
+    readonly = button_holding('pressed')
+    bold = button_holding('disabled')
+    editor.instance_variable_set(:@editor, fake)
+    editor.instance_variable_set(:@readonly_btn, readonly)
+    editor.instance_variable_set(:@bold_btn, bold)
+
+    editor.enable_editing
+
+    assert_equal 'normal', text.state
+    assert_equal '!pressed', readonly.state
+    assert_equal '!disabled', bold.state
+  end
+
+  def test_heading_insert_does_nothing_when_read_only
+    editor = MarkdownEditor.allocate
+    text = FakeText.new('line')
+    text.define_singleton_method(:cget) { |_key| 'disabled' }
+    fake = Object.new
+    fake.define_singleton_method(:text) { text }
+    editor.instance_variable_set(:@editor, fake)
+
+    editor.insert_h1
+
+    assert_equal 'line', text.value
+  end
+
+  def test_header_popup_closes_only_for_a_click_outside_it
+    editor = MarkdownEditor.allocate
+    popup = Object.new
+    popup.define_singleton_method(:exist?) { true }
+    popup.define_singleton_method(:winfo_rootx) { 100 }
+    popup.define_singleton_method(:winfo_rooty) { 50 }
+    popup.define_singleton_method(:winfo_width) { 40 }
+    popup.define_singleton_method(:winfo_height) { 20 }
+    editor.instance_variable_set(:@header_popup, popup)
+    closed = false
+    editor.define_singleton_method(:close_header_popup) do
+      closed = true
+      @header_popup = nil
+    end
+
+    editor.dismiss_header_popup_at(110, 55)
+    refute closed
+
+    editor.dismiss_header_popup_at(10, 10)
+    assert closed
+  end
+
+  def button_holding(initial)
+    held = initial
+    button = Object.new
+    button.define_singleton_method(:state) { held }
+    button.define_singleton_method(:state=) { |value| held = value }
+    button
   end
 end
 
@@ -739,7 +1138,7 @@ class RecoveryRegressionTest < Minitest::Test
       editor = setup_editor(dir)
       note = File.join(dir, 'notes.md')
       File.write(editor.instance_variable_get(:@backup_file), 'unsaved')
-      File.write(editor.instance_variable_get(:@recovery_meta), '{}')
+      File.write(editor.instance_variable_get(:@recovery_meta), JSON.generate('path' => note, 'filename' => 'notes.md'))
       File.write("#{editor.instance_variable_get(:@backup_file)}.bak", 'older')
       editor.instance_variable_set(:@current_filepath, note)
       editor.instance_variable_set(:@current_filename, 'notes.md')
@@ -772,6 +1171,67 @@ class RecoveryRegressionTest < Minitest::Test
     end
   end
 
+  def test_save_keeps_recovery_when_the_owner_is_unknown
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      note = File.join(dir, 'notes.md')
+      File.write(editor.instance_variable_get(:@backup_file), 'crash text')
+      File.write(editor.instance_variable_get(:@recovery_meta), '{}')
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@current_filename, 'notes.md')
+      editor.instance_variable_get(:@editor).text.value = 'saved text'
+
+      editor.save_file
+
+      assert_equal 'crash text', File.read(editor.instance_variable_get(:@backup_file))
+      assert File.exist?(editor.instance_variable_get(:@recovery_meta))
+    end
+  end
+
+  def test_save_as_from_untitled_clears_a_sidecar_that_names_no_path
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      dest = File.join(dir, 'notes.md')
+      File.write(editor.instance_variable_get(:@backup_file), 'unsaved')
+      File.write(
+        editor.instance_variable_get(:@recovery_meta),
+        JSON.generate('path' => nil, 'filename' => 'Untitled.md')
+      )
+      editor.instance_variable_get(:@editor).text.value = 'saved text'
+      Tk.define_singleton_method(:getSaveFile) { |**_kwargs| dest }
+
+      editor.save_as_file
+
+      assert_equal dest, editor.instance_variable_get(:@current_filepath)
+      assert_equal 'saved text', File.read(dest)
+      refute File.exist?(editor.instance_variable_get(:@backup_file))
+      refute editor.is_modified
+    end
+  end
+
+  def test_save_as_keeps_the_previous_path_when_the_write_fails
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      original = File.join(dir, 'notes.md')
+      File.write(original, 'old')
+      blocked = File.join(dir, 'missing', 'notes.md')
+      editor.instance_variable_set(:@current_filepath, original)
+      editor.instance_variable_set(:@current_filename, 'notes.md')
+      editor.instance_variable_set(:@is_modified, true)
+      editor.instance_variable_get(:@status_center).text = 'notes.md'
+      editor.instance_variable_get(:@editor).text.value = 'new text'
+      Tk.define_singleton_method(:getSaveFile) { |**_kwargs| blocked }
+
+      editor.save_as_file
+
+      assert_equal original, editor.instance_variable_get(:@current_filepath)
+      assert_equal 'notes.md', editor.instance_variable_get(:@current_filename)
+      assert_equal 'notes.md', editor.instance_variable_get(:@status_center).text
+      assert editor.is_modified
+      assert_equal 'old', File.read(original)
+    end
+  end
+
   def test_backup_writes_sidecar_with_the_open_path
     Dir.mktmpdir('rubyknotte-recovery') do |dir|
       editor = setup_editor(dir)
@@ -784,6 +1244,8 @@ class RecoveryRegressionTest < Minitest::Test
       assert_equal '/tmp/notes.md', meta['path']
       assert_equal 'notes.md', meta['filename']
       assert_equal "# Note\n", File.read(editor.instance_variable_get(:@backup_file))
+      refute File.exist?("#{editor.instance_variable_get(:@backup_file)}.tmp")
+      refute File.exist?("#{editor.instance_variable_get(:@recovery_meta)}.tmp")
     end
   end
 
@@ -818,6 +1280,59 @@ class RecoveryRegressionTest < Minitest::Test
       assert_equal Process.pid.to_s, File.read(editor.instance_variable_get(:@recovery_lock)).strip
       editor.release_recovery_lock
       refute File.exist?(editor.instance_variable_get(:@recovery_lock))
+    end
+  end
+
+  def test_a_held_lock_is_not_stolen_from_a_dead_pid
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      dead = Process.spawn('sleep', '0.2')
+      Process.wait(dead)
+      editor = setup_editor(dir)
+      lock = editor.instance_variable_get(:@recovery_lock)
+      File.write(lock, "#{dead}\n")
+      read_io, write_io = IO.pipe
+      holder = Process.spawn(
+        RbConfig.ruby, '-e',
+        'file = File.open(ARGV[0], File::RDWR); file.flock(File::LOCK_EX); $stdout.write("held\n"); $stdout.flush; sleep 30',
+        lock,
+        out: write_io
+      )
+      write_io.close
+      begin
+        assert_equal "held\n", read_io.gets
+
+        editor.claim_recovery_lock
+
+        refute editor.instance_variable_get(:@recovery_writer)
+        assert_equal dead.to_s, File.read(lock).strip
+      ensure
+        begin
+          Process.kill('TERM', holder)
+        rescue Errno::ESRCH
+          nil
+        end
+        Process.wait(holder) rescue nil
+        read_io.close
+      end
+    end
+  end
+
+  def test_save_replaces_the_file_without_leaving_a_temp
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      note = File.join(dir, 'notes.md')
+      File.write(note, 'old text')
+      File.chmod(0o600, note)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@current_filename, 'notes.md')
+      editor.instance_variable_get(:@editor).text.value = 'new text'
+
+      editor.save_file
+
+      assert_equal 'new text', File.read(note)
+      assert_equal 0o600, File.stat(note).mode & 0o777
+      refute Dir.children(dir).any? { |name| name.include?('.tmp') }
+      refute editor.is_modified
     end
   end
 end
