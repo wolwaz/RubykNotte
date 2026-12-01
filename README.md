@@ -6,7 +6,7 @@ A lightweight Markdown note editor written in pure Ruby + Tk.
 
 **Current release: v0.5.0** (branch `main`)
 
-**In progress: v0.5.0** — UI consistency pass (menu/toolbar separation, status heading, Light theme, themed dialogs).
+**In progress: v0.5.1** — editing reliability (paste is one undo step, undo/redo follow the last saved text, a moved selection stays on the moved lines).
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 

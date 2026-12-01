@@ -15,6 +15,7 @@ class MarkdownEditor
     @root.pack_propagate(false)
 
     @is_modified = false
+    @saved_text = ''
     @current_filename = 'Untitled.md'
     @current_filepath = nil
 
@@ -322,6 +323,19 @@ class MarkdownEditor
       @is_modified = true
       update_window_title
     end
+  end
+
+  # Clean text is whatever Save, New, or Open last put in the buffer.
+  # A recovery has no clean text, so undo cannot clear its star.
+  def sync_modified_from_saved_text
+    return unless @editor && @editor.text
+
+    current = @editor.text.get('1.0', 'end - 1 char')
+    dirty = @saved_text.nil? || current != @saved_text
+    return if @is_modified == dirty
+
+    @is_modified = dirty
+    update_window_title
   end
 
   def update_window_title
@@ -898,6 +912,7 @@ class MarkdownEditor
       @editor.text.tag_remove(tag, '1.0', 'end')
     end
     @is_modified = false
+    @saved_text = ''
     @current_filename = 'Untitled.md'
     @current_filepath = nil
     @status_center.text = @current_filename
@@ -928,6 +943,7 @@ class MarkdownEditor
     @current_filepath = filename
     @current_filename = File.basename(filename)
     @is_modified = false
+    @saved_text = content
     @status_center.text = @current_filename
     update_window_title
     update_status_left
@@ -1015,6 +1031,7 @@ class MarkdownEditor
       @current_filename = 'Untitled.md'
     end
     @is_modified = true
+    @saved_text = nil
     @status_center.text = @current_filename
     update_window_title
     @editor.highlighter.parse_entire_document
@@ -1035,13 +1052,15 @@ class MarkdownEditor
     end
 
     previous_path = @current_filepath
+    content = @editor.text.get('1.0', 'end - 1 char')
     begin
-      write_document_atomic(path, @editor.text.get('1.0', 'end - 1 char'))
+      write_document_atomic(path, content)
     rescue => e
       Tk.messageBox(type: 'ok', icon: 'error', title: "Error Saving File", message: e.message)
       return
     end
 
+    @saved_text = content
     @current_filepath = path
     @current_filename = File.basename(path)
     @is_modified = false

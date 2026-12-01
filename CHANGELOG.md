@@ -6,6 +6,22 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.5.1] — unreleased — `v0.5.1`
+
+Editing reliability. No new writing features.
+
+### Fixed
+- Paste is one undo step. Control-v and the paste virtual event share one group, so the second event does not open another
+- Undo and redo set the dirty star from the text last written by New, Open, or Save. Undo back to that text clears the star. Redo of an unsaved edit turns it back on. A restored recovery stays dirty until it is saved
+- Moving lines keeps the selection on the moved lines. Move down follows that selection when the cursor is on the last line
+- Duplicating the empty line at the end of a file adds one blank line, not two
+
+### Validation
+- Regression coverage for the paste undo pair, the saved-text dirty flag, multi-line move selection, and the trailing empty-line duplicate
+- A real Tk window is still needed to confirm one Ctrl+Z removes a whole paste
+
+---
+
 ## [0.5.0] — unreleased — `v0.5.0`
 
 UI consistency pass. No new editor features. The text widget stays; the chrome around it is what changed.

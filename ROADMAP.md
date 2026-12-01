@@ -21,6 +21,8 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 `v0.5-split` is the rest of this release. The editor is split into modules, and the paths that could drop an edit, point Save As at the wrong file, or refuse to start are closed. No new writing subsystem yet.
 
+`v0.5.1` is the editing reliability slice. Paste is one undo group. Undo and redo follow the text from the last New, Open, or Save. A moved selection stays on the moved lines.
+
 ### Already in place
 
 #### Core editor
@@ -68,7 +70,6 @@ Features are added only when they help writing, planning, editing, safety, navig
 - [ ] Find in a selection, and a visible match counter. Zero-width replace and "replace only the real current match" are done
 - [ ] Nested mixed emphasis inside other spans remains limited
 - [ ] Header popup has no type-ahead. Outside-click close is done
-- [ ] Multi-line selection is not kept perfectly across a line move
 - [ ] CI never opens a real Tk window, and it still pins Ruby 4.0.5
 - [ ] Multi-tab. Needed later for companion files, together with split screen and a file tree. Not part of this release
 
@@ -87,9 +88,9 @@ Goal: make the current surface trustworthy. No big new subsystems until these fe
 - [ ] Clearer file read/write errors
   - [ ] Name the path that failed, and say whether the open document was left unchanged
   - [ ] A failed Open or Save returns to the editor instead of stopping it
-- [ ] Undo and redo for the remaining edit kinds
-  - [ ] Format, replace, paste, and line move each add one undo step
-  - [ ] Redo restores the same text and the same dirty flag
+- [x] Undo and redo for the remaining edit kinds (`v0.5.1`)
+  - [x] Format, replace, paste, and line move each sit between one pair of undo separators. Paste ignores a second arm from the same Ctrl+V
+  - [x] Undo and redo set the dirty star from the last New, Open, or Save. Recovery stays dirty until it is saved
 - [ ] Shortcuts on Linux, macOS, and Windows, where Tk is available
   - [ ] Record the key sequences Tk actually delivers for Ctrl+Shift+D, Ctrl+Plus, and the arrows
   - [ ] Stop any of those sequences that still hit a Text-class binding
@@ -114,11 +115,11 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 - [ ] Header popup type-ahead
   - [ ] Typing jumps to the first heading with that prefix
   - [ ] Do not add a second search field unless the prefix jump is not enough
-- [ ] Line and block move
+- [x] Line and block move (`v0.5.1`)
   - [x] Refuse a move that would leave the document
   - [x] Rebuild the heading cache immediately
-  - [ ] Keep a multi-line selection on the moved lines
-- [ ] Empty-line duplicate stays a single blank line, including at the end of the file
+  - [x] Keep a multi-line selection on the moved lines (`v0.5.1`)
+- [x] Empty-line duplicate stays a single blank line, including at the end of the file (`v0.5.1`)
 
 ### UI consistency
 
