@@ -6,7 +6,7 @@ A lightweight Markdown note editor written in pure Ruby + Tk.
 
 **Current release: v0.5.0** (branch `main`)
 
-**In progress: v0.5.1** — editing reliability (paste is one undo step, undo/redo follow the last saved text, a moved selection stays on the moved lines).
+**In progress: v0.5.1** — editing reliability, and file errors that name the path. Recovery backups can be deleted only when this window is not using them.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 

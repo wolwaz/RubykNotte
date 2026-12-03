@@ -100,11 +100,14 @@ class MarkdownEditor
 
   def perform_background_backup
     return unless @is_modified
+    return unless @recovery_writer
+
     begin
       content = @editor.text.get('1.0', 'end - 1 char')
       write_backup_atomic(content)
-    rescue => e
-      puts "Background backup failed: #{e.message}"
+      note_backup_warning(nil)
+    rescue StandardError
+      note_backup_warning('Recovery not written')
     end
   end
 
@@ -154,6 +157,61 @@ class MarkdownEditor
     io.flush
     @recovery_lock_io = io
     @recovery_writer = true
+  end
+
+  def note_backup_warning(warning)
+    return if @backup_warning == warning
+
+    @backup_warning = warning
+    update_status_left if @status_left && @editor
+  rescue StandardError
+    nil
+  end
+
+  # A second open in this process can lock the file, because flock is per
+  # process. Callers must refuse first when this window is the writer.
+  def recovery_lock_blocked?
+    return false unless @recovery_lock && File.exist?(@recovery_lock)
+
+    io = nil
+    locked = false
+    io = File.open(@recovery_lock, File::RDWR)
+    locked = io.flock(File::LOCK_EX | File::LOCK_NB)
+    return true unless locked
+
+    pid = Integer(io.read.to_s.strip) rescue 0
+    pid > 0 && pid != Process.pid && process_alive?(pid)
+  rescue SystemCallError
+    true
+  ensure
+    if locked
+      begin
+        io.flock(File::LOCK_UN)
+      rescue SystemCallError
+        nil
+      end
+    end
+    begin
+      io&.close
+    rescue SystemCallError
+      nil
+    end
+  end
+
+  def report_file_error(title, action, path, error)
+    detail = error.respond_to?(:message) ? error.message.to_s : error.to_s
+    detail = 'Unknown error' if detail.strip.empty?
+    unchanged = if action == 'save'
+                  'The file on disk and the open document were left unchanged.'
+                else
+                  'The open document was not changed.'
+                end
+    Tk.messageBox(
+      type: 'ok',
+      icon: 'error',
+      title: title,
+      message: "Could not #{action} #{path}.\n#{detail}\n\n#{unchanged}"
+    )
   end
 
   def process_alive?(pid)
@@ -375,7 +433,11 @@ class MarkdownEditor
     open_recovery_file_proc = proc { open_recovery_file }
     @callback_refs << open_recovery_file_proc
     @file_menu.add('command', label: 'Open Recovery Backup...', command: open_recovery_file_proc)
-    
+
+    delete_recovery_proc = proc { delete_recovery_backups }
+    @callback_refs << delete_recovery_proc
+    @file_menu.add('command', label: 'Delete Recovery Backup...', command: delete_recovery_proc)
+
     @file_menu.add('separator')
 
     quit_app_proc_menu = proc { quit_app }
@@ -605,7 +667,8 @@ class MarkdownEditor
     chars = text_content.length
     minutes = (words / 200.0).ceil
     time_str = minutes < 1 ? "< 1 min" : "#{minutes} min"
-    @status_left.text = "Words: #{words} | Chars: #{chars} | Time: #{time_str}"
+    warning = @backup_warning ? " | #{@backup_warning}" : ''
+    @status_left.text = "Words: #{words} | Chars: #{chars} | Time: #{time_str}#{warning}"
   end
 
   def update_header_list
@@ -930,8 +993,8 @@ class MarkdownEditor
 
     begin
       content = File.read(filename, encoding: 'UTF-8')
-    rescue => e
-      Tk.messageBox(type: 'ok', icon: 'error', title: "Error Opening File", message: e.message)
+    rescue StandardError => e
+      report_file_error('Error Opening File', 'open', filename, e)
       return
     end
 
@@ -965,6 +1028,60 @@ class MarkdownEditor
     return unless confirm_discard_changes('opening recovery backup')
 
     load_recovery_file(chosen_file)
+  end
+
+  def recovery_backup_paths
+    return [] unless @backup_file && @recovery_meta
+
+    [@backup_file, @recovery_meta, "#{@backup_file}.bak", "#{@recovery_meta}.bak"]
+  end
+
+  def delete_recovery_backups
+    if @recovery_writer
+      Tk.messageBox(
+        type: 'ok', icon: 'info', title: 'Recovery',
+        message: 'This window is using the recovery files. They were not deleted.'
+      )
+      return false
+    end
+
+    if recovery_lock_blocked?
+      Tk.messageBox(
+        type: 'ok', icon: 'info', title: 'Recovery',
+        message: 'Another RubykNotte window is using the recovery files. They were not deleted.'
+      )
+      return false
+    end
+
+    present = recovery_backup_paths.select { |path| File.exist?(path) }
+    if present.empty?
+      Tk.messageBox(
+        type: 'ok', icon: 'info', title: 'Recovery',
+        message: 'No crash recovery data was found.'
+      )
+      return false
+    end
+
+    names = present.map { |path| File.basename(path) }.join("\n")
+    answer = Tk.messageBox(
+      type: 'yesno', icon: 'question', title: 'Delete Recovery Backup?',
+      message: "Delete these recovery files?\n\n#{names}"
+    )
+    return false unless answer == 'yes'
+
+    if @recovery_writer || recovery_lock_blocked?
+      Tk.messageBox(
+        type: 'ok', icon: 'info', title: 'Recovery',
+        message: 'Another RubykNotte window is using the recovery files. They were not deleted.'
+      )
+      return false
+    end
+
+    present.each { |path| File.delete(path) if File.exist?(path) }
+    true
+  rescue SystemCallError => e
+    report_file_error('Error Deleting Recovery', 'delete', present&.first || @backup_dir, e)
+    false
   end
 
   def choose_recovery_path(choices)
@@ -1010,7 +1127,13 @@ class MarkdownEditor
   end
 
   def load_recovery_file(path)
-    content = File.read(path, encoding: 'UTF-8')
+    begin
+      content = File.read(path, encoding: 'UTF-8')
+    rescue SystemCallError, EncodingError => e
+      report_file_error('Error Reading Backup', 'open', path, e)
+      return false
+    end
+
     meta = read_recovery_meta(path)
 
     enable_editing
@@ -1039,9 +1162,6 @@ class MarkdownEditor
     update_status_left
     update_current_header
     true
-  rescue SystemCallError, EncodingError => e
-    Tk.messageBox(type: 'ok', icon: 'error', title: 'Error Reading Backup', message: e.message)
-    false
   end
 
   def save_file(path = nil)
@@ -1055,8 +1175,8 @@ class MarkdownEditor
     content = @editor.text.get('1.0', 'end - 1 char')
     begin
       write_document_atomic(path, content)
-    rescue => e
-      Tk.messageBox(type: 'ok', icon: 'error', title: "Error Saving File", message: e.message)
+    rescue StandardError => e
+      report_file_error('Error Saving File', 'save', path, e)
       return
     end
 
@@ -1067,6 +1187,7 @@ class MarkdownEditor
     @status_center.text = @current_filename
     update_window_title
     update_status_left
+    note_backup_warning(nil)
     clear_current_recovery(previous_path)
   end
 

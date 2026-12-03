@@ -1000,6 +1000,105 @@ class FileOperationRegressionTest < Minitest::Test
   end
 end
 
+class FileSafetyRegressionTest < Minitest::Test
+  def restore_dialogs
+    Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+    Tk.define_singleton_method(:getOpenFile) { |**_kwargs| nil }
+  end
+
+  def test_failed_open_names_the_path_and_leaves_the_document
+    editor = MarkdownEditor.allocate
+    fake = FakeEditor.new('keep me')
+    editor.instance_variable_set(:@editor, fake)
+    editor.instance_variable_set(:@is_modified, false)
+    editor.instance_variable_set(:@current_filepath, '/tmp/original.md')
+    editor.instance_variable_set(:@current_filename, 'original.md')
+    missing = File.join(Dir.tmpdir, 'rubyknotte-missing-open.md')
+    File.delete(missing) if File.exist?(missing)
+    messages = []
+    Tk.define_singleton_method(:getOpenFile) { |**_kwargs| missing }
+    Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'ok' }
+
+    begin
+      editor.open_file
+    ensure
+      restore_dialogs
+    end
+
+    assert_equal 'keep me', fake.text.value
+    assert_equal '/tmp/original.md', editor.instance_variable_get(:@current_filepath)
+    assert_equal 'original.md', editor.instance_variable_get(:@current_filename)
+    message = messages.first[:message]
+    assert_includes message, missing
+    assert_includes message, 'Could not open'
+    assert_includes message, 'The open document was not changed.'
+  end
+
+  def test_failed_save_names_the_path_and_leaves_the_document
+    Dir.mktmpdir('rubyknotte-save') do |dir|
+      editor = MarkdownEditor.allocate
+      fake = FakeEditor.new('new text')
+      status = FakeLabel.new
+      note = File.join(dir, 'notes.md')
+      blocked = File.join(dir, 'missing', 'notes.md')
+      File.write(note, 'old')
+      editor.instance_variable_set(:@editor, fake)
+      editor.instance_variable_set(:@status_center, status)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@current_filename, 'notes.md')
+      editor.instance_variable_set(:@is_modified, true)
+      editor.instance_variable_set(:@saved_text, 'old')
+      editor.instance_variable_set(:@backup_warning, 'Recovery not written')
+      status.text = 'notes.md'
+      messages = []
+      Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'ok' }
+
+      begin
+        editor.save_file(blocked)
+      ensure
+        restore_dialogs
+      end
+
+      assert_equal note, editor.instance_variable_get(:@current_filepath)
+      assert_equal 'notes.md', editor.instance_variable_get(:@current_filename)
+      assert editor.is_modified
+      assert_equal 'old', editor.instance_variable_get(:@saved_text)
+      assert_equal 'Recovery not written', editor.instance_variable_get(:@backup_warning)
+      assert_equal 'old', File.read(note)
+      assert_equal 'new text', fake.text.value
+      message = messages.first[:message]
+      assert_includes message, blocked
+      assert_includes message, 'Could not save'
+      assert_includes message, 'The file on disk and the open document were left unchanged.'
+    end
+  end
+
+  def test_failed_recovery_read_names_the_path_and_leaves_the_document
+    editor = MarkdownEditor.allocate
+    fake = FakeEditor.new('keep me')
+    editor.instance_variable_set(:@editor, fake)
+    editor.instance_variable_set(:@current_filepath, '/tmp/original.md')
+    editor.instance_variable_set(:@is_modified, false)
+    missing = File.join(Dir.tmpdir, 'rubyknotte-missing-recovery.md')
+    File.delete(missing) if File.exist?(missing)
+    messages = []
+    Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'ok' }
+
+    begin
+      refute editor.load_recovery_file(missing)
+    ensure
+      restore_dialogs
+    end
+
+    assert_equal 'keep me', fake.text.value
+    assert_equal '/tmp/original.md', editor.instance_variable_get(:@current_filepath)
+    refute editor.is_modified
+    message = messages.first[:message]
+    assert_includes message, missing
+    assert_includes message, 'The open document was not changed.'
+  end
+end
+
 class SavedTextRegressionTest < Minitest::Test
   def editor_with(text)
     editor = MarkdownEditor.allocate
@@ -1490,6 +1589,126 @@ class RecoveryRegressionTest < Minitest::Test
       assert_equal 0o600, File.stat(note).mode & 0o777
       refute Dir.children(dir).any? { |name| name.include?('.tmp') }
       refute editor.is_modified
+    end
+  end
+
+  def test_delete_refuses_while_this_window_holds_the_lock
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      backup = editor.instance_variable_get(:@backup_file)
+      File.write(backup, 'crash')
+      messages = []
+      Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'yes' }
+
+      begin
+        refute editor.delete_recovery_backups
+      ensure
+        Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+      end
+
+      assert_equal 'crash', File.read(backup)
+      assert_includes messages.first[:message], 'This window is using the recovery files'
+    end
+  end
+
+  def test_delete_removes_current_and_previous_when_unlocked
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      editor.instance_variable_set(:@recovery_writer, false)
+      backup = editor.instance_variable_get(:@backup_file)
+      meta = editor.instance_variable_get(:@recovery_meta)
+      File.write(backup, 'crash')
+      File.write(meta, '{}')
+      File.write("#{backup}.bak", 'older')
+      File.write("#{meta}.bak", '{}')
+      messages = []
+      Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'yes' }
+
+      begin
+        assert editor.delete_recovery_backups
+      ensure
+        Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+      end
+
+      refute File.exist?(backup)
+      refute File.exist?(meta)
+      refute File.exist?("#{backup}.bak")
+      refute File.exist?("#{meta}.bak")
+      assert_includes messages.first[:message], 'recovery.md'
+      assert_includes messages.first[:message], 'recovery.json.bak'
+    end
+  end
+
+  def test_delete_leaves_the_files_when_the_user_says_no
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      editor.instance_variable_set(:@recovery_writer, false)
+      backup = editor.instance_variable_get(:@backup_file)
+      File.write(backup, 'crash')
+      Tk.define_singleton_method(:messageBox) { |**_kwargs| 'no' }
+
+      begin
+        refute editor.delete_recovery_backups
+      ensure
+        Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+      end
+
+      assert_equal 'crash', File.read(backup)
+    end
+  end
+
+  def test_delete_refuses_when_another_process_holds_the_lock
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      editor.instance_variable_set(:@recovery_writer, false)
+      backup = editor.instance_variable_get(:@backup_file)
+      lock = editor.instance_variable_get(:@recovery_lock)
+      File.write(backup, 'crash')
+      File.write(lock, "1\n")
+      read_io, write_io = IO.pipe
+      holder = Process.spawn(
+        RbConfig.ruby, '-e',
+        'file = File.open(ARGV[0], File::RDWR); file.flock(File::LOCK_EX); $stdout.write("held\n"); $stdout.flush; sleep 30',
+        lock,
+        out: write_io
+      )
+      write_io.close
+      messages = []
+      begin
+        assert_equal "held\n", read_io.gets
+        Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'yes' }
+
+        refute editor.delete_recovery_backups
+
+        assert_equal 'crash', File.read(backup)
+        assert_includes messages.first[:message], 'Another RubykNotte window'
+      ensure
+        Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+        begin
+          Process.kill('TERM', holder)
+        rescue Errno::ESRCH
+          nil
+        end
+        Process.wait(holder) rescue nil
+        read_io.close
+      end
+    end
+  end
+
+  def test_failed_background_backup_sets_a_status_warning_until_the_next_write
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      editor.instance_variable_set(:@is_modified, true)
+      editor.define_singleton_method(:write_backup_atomic) { |_content| raise Errno::EACCES }
+
+      editor.perform_background_backup
+
+      assert_equal 'Recovery not written', editor.instance_variable_get(:@backup_warning)
+
+      editor.define_singleton_method(:write_backup_atomic) { |_content| }
+      editor.perform_background_backup
+
+      assert_nil editor.instance_variable_get(:@backup_warning)
     end
   end
 end

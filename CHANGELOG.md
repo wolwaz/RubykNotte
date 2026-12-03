@@ -15,9 +15,13 @@ Editing reliability. No new writing features.
 - Undo and redo set the dirty star from the text last written by New, Open, or Save. Undo back to that text clears the star. Redo of an unsaved edit turns it back on. A restored recovery stays dirty until it is saved
 - Moving lines keeps the selection on the moved lines. Move down follows that selection when the cursor is on the last line
 - Duplicating the empty line at the end of a file adds one blank line, not two
+- A failed Open, Save, or recovery read names the path and says the open document was left unchanged. The editor stays open
+- File → Delete Recovery Backup… removes the current recovery and the previous copy. It refuses while this window, or another live window, holds the recovery lock
+- A failed crash-recovery write shows "Recovery not written" in the status bar instead of a dialog. The note clears after the next successful write or save
 
 ### Validation
 - Regression coverage for the paste undo pair, the saved-text dirty flag, multi-line move selection, and the trailing empty-line duplicate
+- Regression coverage for failed open and save, recovery delete, and the backup warning
 - A real Tk window is still needed to confirm one Ctrl+Z removes a whole paste
 
 ---

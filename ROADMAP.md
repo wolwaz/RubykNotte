@@ -85,9 +85,9 @@ Goal: make the current surface trustworthy. No big new subsystems until these fe
 - [x] Dirty state after undo, redo, and paste
 - [x] Atomic document save. Save As keeps the previous path when the write fails
 - [x] Recovery lock, atomic text-plus-sidecar write, and an ownership check before delete
-- [ ] Clearer file read/write errors
-  - [ ] Name the path that failed, and say whether the open document was left unchanged
-  - [ ] A failed Open or Save returns to the editor instead of stopping it
+- [x] Clearer file read/write errors (`v0.5.1`)
+  - [x] Name the path that failed, and say whether the open document was left unchanged
+  - [x] A failed Open or Save returns to the editor instead of stopping it
 - [x] Undo and redo for the remaining edit kinds (`v0.5.1`)
   - [x] Format, replace, paste, and line move each sit between one pair of undo separators. Paste ignores a second arm from the same Ctrl+V
   - [x] Undo and redo set the dirty star from the last New, Open, or Save. Recovery stays dirty until it is saved
@@ -95,7 +95,7 @@ Goal: make the current surface trustworthy. No big new subsystems until these fe
   - [ ] Record the key sequences Tk actually delivers for Ctrl+Shift+D, Ctrl+Plus, and the arrows
   - [ ] Stop any of those sequences that still hit a Text-class binding
 - [ ] Recovery folder cleanup
-  - [ ] A manual delete that refuses to run while this window holds the lock
+  - [x] A manual delete that refuses to run while this window holds the lock (`v0.5.1`)
   - [ ] An optional age limit, off by default
 
 Autosave is not part of this pass. Crash recovery already covers a crash. The extra autosave belongs with snapshots and diff, and it waits until that work starts.
