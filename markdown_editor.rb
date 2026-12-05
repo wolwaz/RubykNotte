@@ -383,8 +383,10 @@ class MarkdownEditor
     end
   end
 
-  # Clean text is whatever Save, New, or Open last put in the buffer.
+  # Clean text is whatever Save, New, or Open last put in the widget.
   # A recovery has no clean text, so undo cannot clear its star.
+  # Returning to the clean text drops the recovery of the undone edit, or the
+  # next launch would offer text the user already undid.
   def sync_modified_from_saved_text
     return unless @editor && @editor.text
 
@@ -394,6 +396,10 @@ class MarkdownEditor
 
     @is_modified = dirty
     update_window_title
+    return if dirty
+
+    note_backup_warning(nil)
+    clear_current_recovery
   end
 
   def update_window_title
@@ -1006,7 +1012,7 @@ class MarkdownEditor
     @current_filepath = filename
     @current_filename = File.basename(filename)
     @is_modified = false
-    @saved_text = content
+    @saved_text = @editor.text.get('1.0', 'end - 1 char')
     @status_center.text = @current_filename
     update_window_title
     update_status_left
@@ -1069,7 +1075,18 @@ class MarkdownEditor
     )
     return false unless answer == 'yes'
 
-    if @recovery_writer || recovery_lock_blocked?
+    if @recovery_writer
+      Tk.messageBox(
+        type: 'ok', icon: 'info', title: 'Recovery',
+        message: 'This window is using the recovery files. They were not deleted.'
+      )
+      return false
+    end
+
+    # Hold the lock across the delete. Checking and then unlocking would let
+    # another window recreate the files before they are removed.
+    io = lock_unowned_recovery
+    unless io
       Tk.messageBox(
         type: 'ok', icon: 'info', title: 'Recovery',
         message: 'Another RubykNotte window is using the recovery files. They were not deleted.'
@@ -1077,11 +1094,63 @@ class MarkdownEditor
       return false
     end
 
-    present.each { |path| File.delete(path) if File.exist?(path) }
-    true
+    begin
+      present.each { |path| File.delete(path) if File.exist?(path) }
+      true
+    ensure
+      begin
+        io.flock(File::LOCK_UN)
+      rescue SystemCallError
+        nil
+      end
+      begin
+        io.close
+      rescue SystemCallError
+        nil
+      end
+    end
   rescue SystemCallError => e
     report_file_error('Error Deleting Recovery', 'delete', present&.first || @backup_dir, e)
     false
+  end
+
+  # Lock the recovery file only when no live window owns it. Nil means refuse.
+  # Does not write this process id, and does not release a lock this window
+  # already holds.
+  def lock_unowned_recovery
+    return nil unless @recovery_lock
+
+    io = nil
+    locked = false
+    dir = File.dirname(@recovery_lock)
+    Dir.mkdir(dir) unless Dir.exist?(dir)
+    io = File.open(@recovery_lock, File::RDWR | File::CREAT, 0644)
+    locked = io.flock(File::LOCK_EX | File::LOCK_NB)
+    unless locked
+      io.close
+      return nil
+    end
+
+    pid = Integer(io.read.to_s.strip) rescue 0
+    if pid > 0 && pid != Process.pid && process_alive?(pid)
+      io.flock(File::LOCK_UN)
+      io.close
+      return nil
+    end
+
+    io
+  rescue SystemCallError
+    begin
+      io.flock(File::LOCK_UN) if locked && io
+    rescue SystemCallError
+      nil
+    end
+    begin
+      io&.close
+    rescue SystemCallError
+      nil
+    end
+    nil
   end
 
   def choose_recovery_path(choices)

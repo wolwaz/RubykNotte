@@ -1711,4 +1711,68 @@ class RecoveryRegressionTest < Minitest::Test
       assert_nil editor.instance_variable_get(:@backup_warning)
     end
   end
+
+  def test_undo_back_to_saved_text_clears_the_recovery_of_that_file
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      note = File.join(dir, 'notes.md')
+      backup = editor.instance_variable_get(:@backup_file)
+      meta = editor.instance_variable_get(:@recovery_meta)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@current_filename, 'notes.md')
+      editor.instance_variable_set(:@saved_text, 'saved')
+      editor.instance_variable_set(:@is_modified, true)
+      editor.instance_variable_set(:@backup_warning, 'Recovery not written')
+      editor.instance_variable_get(:@editor).text.value = 'saved'
+      File.write(backup, 'unsaved edit')
+      File.write("#{backup}.bak", 'older')
+      File.write(meta, JSON.generate('path' => note, 'filename' => 'notes.md'))
+
+      editor.sync_modified_from_saved_text
+
+      refute editor.is_modified
+      refute File.exist?(backup)
+      refute File.exist?(meta)
+      assert_equal 'older', File.read("#{backup}.bak")
+      assert_nil editor.instance_variable_get(:@backup_warning)
+    end
+  end
+
+  def test_undo_back_to_saved_text_keeps_another_files_recovery
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      note = File.join(dir, 'notes.md')
+      backup = editor.instance_variable_get(:@backup_file)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@saved_text, 'saved')
+      editor.instance_variable_set(:@is_modified, true)
+      editor.instance_variable_get(:@editor).text.value = 'saved'
+      File.write(backup, 'other crash')
+      File.write(editor.instance_variable_get(:@recovery_meta), JSON.generate('path' => '/tmp/other.md', 'filename' => 'other.md'))
+
+      editor.sync_modified_from_saved_text
+
+      refute editor.is_modified
+      assert_equal 'other crash', File.read(backup)
+    end
+  end
+
+  def test_becoming_dirty_again_does_not_delete_recovery
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      note = File.join(dir, 'notes.md')
+      backup = editor.instance_variable_get(:@backup_file)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@saved_text, 'saved')
+      editor.instance_variable_set(:@is_modified, false)
+      editor.instance_variable_get(:@editor).text.value = 'edited'
+      File.write(backup, 'edited')
+      File.write(editor.instance_variable_get(:@recovery_meta), JSON.generate('path' => note, 'filename' => 'notes.md'))
+
+      editor.sync_modified_from_saved_text
+
+      assert editor.is_modified
+      assert_equal 'edited', File.read(backup)
+    end
+  end
 end

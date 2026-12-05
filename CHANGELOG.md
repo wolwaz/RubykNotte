@@ -12,7 +12,7 @@ Editing reliability. No new writing features.
 
 ### Fixed
 - Paste is one undo step. Control-v and the paste virtual event share one group, so the second event does not open another
-- Undo and redo set the dirty star from the text last written by New, Open, or Save. Undo back to that text clears the star. Redo of an unsaved edit turns it back on. A restored recovery stays dirty until it is saved
+- Undo and redo set the dirty star from the text last written by New, Open, or Save. Undo back to that text clears the star and that file's recovery, so the next launch does not offer text that was already undone. A recovery for another file is left alone. Redo of an unsaved edit turns the star back on. A restored recovery stays dirty until it is saved
 - Moving lines keeps the selection on the moved lines. Move down follows that selection when the cursor is on the last line
 - Duplicating the empty line at the end of a file adds one blank line, not two
 - A failed Open, Save, or recovery read names the path and says the open document was left unchanged. The editor stays open
