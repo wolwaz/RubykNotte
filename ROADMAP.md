@@ -154,7 +154,7 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 
 ## Next — writing comfort
 
-Only after near-term stability is in good shape.
+Only after near-term stability is in good shape. Preferences from this list are edited on the settings page once that page exists. They do not each get their own dialog.
 
 - [x] Runtime font size (zoom) and line spacing
 - [ ] Configurable editor font family (still hardcoded to Noto Sans)
@@ -293,12 +293,21 @@ History (autosave, snapshots, and diff) is specified in the next section. It is 
 
 ### Settings
 
+The settings file already exists. What is missing is one place to edit it. Later preferences are added to that page, not to a new dialog each time.
+
 - [x] Local settings file for theme, font size, line spacing, and padding (`v0.4.1`)
-- [ ] Extend that same file
-  - [ ] Recovery on/off and confirmation toggles
-  - [ ] Font family, wrap, and reading-width preset when those exist
-  - [ ] The snapshot change threshold, but only when history is built
-- [ ] Shortcut viewer; customizable bindings only if complexity stays low
+- [ ] Settings page
+  - [ ] One window, opened from the menu. Not a document tab, and not a plugin panel
+  - [ ] It reads and writes the existing settings file. No second store
+  - [ ] First contents are the settings that already persist: theme, font size, line spacing, and padding. A change applies immediately and is saved
+  - [ ] Later controls are grouped in sections (Appearance, Editor, Safety) instead of a new window per setting
+  - [ ] A missing or corrupt settings file still starts the editor on defaults. The page is not required for startup
+  - [ ] File-specific state stays off this page. Bookmarks and a per-note position stay with the file or a sidecar
+- [ ] Extend that same file, and edit the new values from the settings page
+  - [ ] Recovery on/off and confirmation toggles, under Safety
+  - [ ] Font family, wrap, and reading-width preset when those exist, under Appearance or Editor
+  - [ ] The snapshot change threshold, but only when history is built. Do not add the control ahead of snapshots
+- [ ] Shortcut viewer on that same page; customizable bindings only if complexity stays low
   - [ ] A read-only list of the current bindings first
   - [ ] Custom bindings only after that list is correct on each platform
 
