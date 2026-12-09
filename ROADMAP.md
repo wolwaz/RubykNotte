@@ -157,11 +157,26 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 Only after near-term stability is in good shape. Preferences from this list are edited on the settings page once that page exists. They do not each get their own dialog.
 
 - [x] Runtime font size (zoom) and line spacing
-- [ ] Configurable editor font family (still hardcoded to Noto Sans)
-  - [ ] Offer a short list, with Noto Sans kept as the default
-  - [ ] Save the choice in the existing settings file
+- [ ] Editor font family (required)
+  - [ ] Required customization, not an optional extra. Noto Sans stays the default
+  - [ ] Chosen on the settings page and saved in the existing settings file
   - [ ] Apply it to the text widget without reloading the document
+  - [ ] Body text uses this family. A format style may override one format later
+- [ ] Line spacing and padding as numbers
+  - [ ] The values already persist. The View menu still changes them with Increase and Decrease
+  - [ ] On the settings page, separate numbers for line spacing, horizontal padding, and vertical padding
+  - [ ] A typed value outside the current range is clamped: spacing 0–40, padding 2–100
+  - [ ] Remove View → Increase Line Spacing, Decrease Line Spacing, Increase Text Padding, and Decrease Text Padding once the numbers exist
+  - [ ] Zoom in, zoom out, and reset zoom stay. Those change font size, not spacing
 - [x] Adjustable editor padding
+- [ ] Per-format Markdown styles
+  - [ ] The highlight styles are fixed today: one size and color per heading, plus bold, italic, code, quote, strike, and the horizontal rule
+  - [ ] The user can restyle each of those formats. Properties are only what a text tag can apply: color, background, font, size, alignment, and spacing
+  - [ ] Skip a property the widget cannot apply. Do not invent a layout the text widget does not have
+  - [ ] Display only. The file stays plain Markdown, and detection of a span does not change
+  - [ ] A property the user has not set keeps the theme. Reset returns that format to the theme
+  - [ ] Stored in the existing settings file and edited on the settings page
+  - [ ] Nested mixed emphasis stays limited. A custom style does not fix that
 - [ ] Reading-width presets: Narrow / Comfortable / Wide / Full
   - [ ] Change the measure on screen only. Do not rewrite the file
   - [ ] Remember the last preset
@@ -299,13 +314,15 @@ The settings file already exists. What is missing is one place to edit it. Later
 - [ ] Settings page
   - [ ] One window, opened from the menu. Not a document tab, and not a plugin panel
   - [ ] It reads and writes the existing settings file. No second store
-  - [ ] First contents are the settings that already persist: theme, font size, line spacing, and padding. A change applies immediately and is saved
+  - [ ] First contents are the settings that already persist: theme, font size, line spacing, and padding. Spacing and padding are typed numbers, not Increase or Decrease. A change applies immediately and is saved
   - [ ] Later controls are grouped in sections (Appearance, Editor, Safety) instead of a new window per setting
   - [ ] A missing or corrupt settings file still starts the editor on defaults. The page is not required for startup
   - [ ] File-specific state stays off this page. Bookmarks and a per-note position stay with the file or a sidecar
 - [ ] Extend that same file, and edit the new values from the settings page
   - [ ] Recovery on/off and confirmation toggles, under Safety
-  - [ ] Font family, wrap, and reading-width preset when those exist, under Appearance or Editor
+  - [ ] Font family, under Appearance. Required. Noto Sans stays the default
+  - [ ] Per-format style overrides, under Appearance, when that editor exists. No override means the theme style
+  - [ ] Wrap and reading-width preset when those exist, under Editor
   - [ ] The snapshot change threshold, but only when history is built. Do not add the control ahead of snapshots
 - [ ] Shortcut viewer on that same page; customizable bindings only if complexity stays low
   - [ ] A read-only list of the current bindings first
