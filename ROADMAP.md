@@ -21,6 +21,8 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 `v0.5-split` is the rest of this release. The editor is split into modules, and the paths that could drop an edit, point Save As at the wrong file, or refuse to start are closed. No new writing subsystem yet.
 
+`v0.5.1` is the editing reliability slice. Paste is one undo group. Undo and redo follow the text from the last New, Open, or Save, and undo back to that text clears that file's recovery. A moved selection stays on the moved lines. A failed Open or Save names the path and leaves the document unchanged. Delete Recovery Backup refuses while this window holds the lock.
+
 ### Already in place
 
 #### Core editor
@@ -43,7 +45,7 @@ Features are added only when they help writing, planning, editing, safety, navig
 - [x] Manual `edit_separator` boundaries around major edits
 - [x] Save As with overwrite confirmation. A failed write does not change the open path
 - [x] Horizontal-rule Enter shortcut from a scaffolded `***` pair
-- [x] Undo / Redo on the toolbar. Both mark the document dirty
+- [x] Undo / Redo on the toolbar. Both follow the last New, Open, or Save instead of always turning the star on
 - [x] Read-only disables the editing buttons and ignores edit commands until New, Open, or Restore
 
 #### Safety (baseline)
@@ -55,7 +57,7 @@ Features are added only when they help writing, planning, editing, safety, navig
 - [x] Open Recovery Backup menu action (does not rotate away the chosen file)
 - [x] Crash handler attempts emergency save before exit
 - [x] Unsaved-changes prompt on Quit, New, Open, and Recovery
-- [x] Undo, redo, and paste mark the document dirty and refresh highlighting
+- [x] Undo and redo follow the last New, Open, or Save. Paste marks the document dirty and refreshes highlighting
 
 #### Engineering
 - [x] Modules: `tknote.rb` launches; `markdown_editor.rb`, `editor_pane.rb`, `markdown_highlighter.rb`, `find_replace_dialog.rb`, `theme.rb`, and `user_settings.rb` hold the app. Load from `lib/` or the script directory
@@ -68,7 +70,6 @@ Features are added only when they help writing, planning, editing, safety, navig
 - [ ] Find in a selection, and a visible match counter. Zero-width replace and "replace only the real current match" are done
 - [ ] Nested mixed emphasis inside other spans remains limited
 - [ ] Header popup has no type-ahead. Outside-click close is done
-- [ ] Multi-line selection is not kept perfectly across a line move
 - [ ] CI never opens a real Tk window, and it still pins Ruby 4.0.5
 - [ ] Multi-tab. Needed later for companion files, together with split screen and a file tree. Not part of this release
 
@@ -84,17 +85,17 @@ Goal: make the current surface trustworthy. No big new subsystems until these fe
 - [x] Dirty state after undo, redo, and paste
 - [x] Atomic document save. Save As keeps the previous path when the write fails
 - [x] Recovery lock, atomic text-plus-sidecar write, and an ownership check before delete
-- [ ] Clearer file read/write errors
-  - [ ] Name the path that failed, and say whether the open document was left unchanged
-  - [ ] A failed Open or Save returns to the editor instead of stopping it
-- [ ] Undo and redo for the remaining edit kinds
-  - [ ] Format, replace, paste, and line move each add one undo step
-  - [ ] Redo restores the same text and the same dirty flag
+- [x] Clearer file read/write errors (`v0.5.1`)
+  - [x] Name the path that failed, and say whether the open document was left unchanged
+  - [x] A failed Open or Save returns to the editor instead of stopping it
+- [x] Undo and redo for the remaining edit kinds (`v0.5.1`)
+  - [x] Format, replace, paste, and line move each sit between one pair of undo separators. Paste ignores a second arm from the same Ctrl+V
+  - [x] Undo and redo set the dirty star from the last New, Open, or Save. Recovery stays dirty until it is saved
 - [ ] Shortcuts on Linux, macOS, and Windows, where Tk is available
   - [ ] Record the key sequences Tk actually delivers for Ctrl+Shift+D, Ctrl+Plus, and the arrows
   - [ ] Stop any of those sequences that still hit a Text-class binding
 - [ ] Recovery folder cleanup
-  - [ ] A manual delete that refuses to run while this window holds the lock
+  - [x] A manual delete that refuses to run while this window holds the lock (`v0.5.1`)
   - [ ] An optional age limit, off by default
 
 Autosave is not part of this pass. Crash recovery already covers a crash. The extra autosave belongs with snapshots and diff, and it waits until that work starts.
@@ -114,11 +115,11 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 - [ ] Header popup type-ahead
   - [ ] Typing jumps to the first heading with that prefix
   - [ ] Do not add a second search field unless the prefix jump is not enough
-- [ ] Line and block move
+- [x] Line and block move (`v0.5.1`)
   - [x] Refuse a move that would leave the document
   - [x] Rebuild the heading cache immediately
-  - [ ] Keep a multi-line selection on the moved lines
-- [ ] Empty-line duplicate stays a single blank line, including at the end of the file
+  - [x] Keep a multi-line selection on the moved lines (`v0.5.1`)
+- [x] Empty-line duplicate stays a single blank line, including at the end of the file (`v0.5.1`)
 
 ### UI consistency
 
@@ -153,14 +154,29 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 
 ## Next — writing comfort
 
-Only after near-term stability is in good shape.
+Only after near-term stability is in good shape. Preferences from this list are edited on the settings page once that page exists. They do not each get their own dialog.
 
 - [x] Runtime font size (zoom) and line spacing
-- [ ] Configurable editor font family (still hardcoded to Noto Sans)
-  - [ ] Offer a short list, with Noto Sans kept as the default
-  - [ ] Save the choice in the existing settings file
+- [ ] Editor font family (required)
+  - [ ] Required customization, not an optional extra. Noto Sans stays the default
+  - [ ] Chosen on the settings page and saved in the existing settings file
   - [ ] Apply it to the text widget without reloading the document
+  - [ ] Body text uses this family. A format style may override one format later
+- [ ] Line spacing and padding as numbers
+  - [ ] The values already persist. The View menu still changes them with Increase and Decrease
+  - [ ] On the settings page, separate numbers for line spacing, horizontal padding, and vertical padding
+  - [ ] A typed value outside the current range is clamped: spacing 0–40, padding 2–100
+  - [ ] Remove View → Increase Line Spacing, Decrease Line Spacing, Increase Text Padding, and Decrease Text Padding once the numbers exist
+  - [ ] Zoom in, zoom out, and reset zoom stay. Those change font size, not spacing
 - [x] Adjustable editor padding
+- [ ] Per-format Markdown styles
+  - [ ] The highlight styles are fixed today: one size and color per heading, plus bold, italic, code, quote, strike, and the horizontal rule
+  - [ ] The user can restyle each of those formats. Properties are only what a text tag can apply: color, background, font, size, alignment, and spacing
+  - [ ] Skip a property the widget cannot apply. Do not invent a layout the text widget does not have
+  - [ ] Display only. The file stays plain Markdown, and detection of a span does not change
+  - [ ] A property the user has not set keeps the theme. Reset returns that format to the theme
+  - [ ] Stored in the existing settings file and edited on the settings page
+  - [ ] Nested mixed emphasis stays limited. A custom style does not fix that
 - [ ] Reading-width presets: Narrow / Comfortable / Wide / Full
   - [ ] Change the measure on screen only. Do not rewrite the file
   - [ ] Remember the last preset
@@ -292,12 +308,23 @@ History (autosave, snapshots, and diff) is specified in the next section. It is 
 
 ### Settings
 
+The settings file already exists. What is missing is one place to edit it. Later preferences are added to that page, not to a new dialog each time.
+
 - [x] Local settings file for theme, font size, line spacing, and padding (`v0.4.1`)
-- [ ] Extend that same file
-  - [ ] Recovery on/off and confirmation toggles
-  - [ ] Font family, wrap, and reading-width preset when those exist
-  - [ ] The snapshot change threshold, but only when history is built
-- [ ] Shortcut viewer; customizable bindings only if complexity stays low
+- [ ] Settings page
+  - [ ] One window, opened from the menu. Not a document tab, and not a plugin panel
+  - [ ] It reads and writes the existing settings file. No second store
+  - [ ] First contents are the settings that already persist: theme, font size, line spacing, and padding. Spacing and padding are typed numbers, not Increase or Decrease. A change applies immediately and is saved
+  - [ ] Later controls are grouped in sections (Appearance, Editor, Safety) instead of a new window per setting
+  - [ ] A missing or corrupt settings file still starts the editor on defaults. The page is not required for startup
+  - [ ] File-specific state stays off this page. Bookmarks and a per-note position stay with the file or a sidecar
+- [ ] Extend that same file, and edit the new values from the settings page
+  - [ ] Recovery on/off and confirmation toggles, under Safety
+  - [ ] Font family, under Appearance. Required. Noto Sans stays the default
+  - [ ] Per-format style overrides, under Appearance, when that editor exists. No override means the theme style
+  - [ ] Wrap and reading-width preset when those exist, under Editor
+  - [ ] The snapshot change threshold, but only when history is built. Do not add the control ahead of snapshots
+- [ ] Shortcut viewer on that same page; customizable bindings only if complexity stays low
   - [ ] A read-only list of the current bindings first
   - [ ] Custom bindings only after that list is correct on each platform
 

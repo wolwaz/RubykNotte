@@ -13,6 +13,7 @@ class EditorPane
     @auto_close_marks = []
     @auto_close_seq = 0
     @pending_line_star = false
+    @paste_undo_armed = false
     @callback_refs = []
     
     @text_frame = Tk::Tile::Frame.new(parent_frame)
@@ -289,11 +290,11 @@ class EditorPane
     @callback_refs << key_release
     @text.bind('KeyRelease', key_release)
 
-    ctrl_v = proc { schedule_paste_followup; nil }
+    ctrl_v = proc { arm_paste_undo }
     @callback_refs << ctrl_v
     @text.bind('Control-v', ctrl_v)
 
-    paste_followup = proc { schedule_paste_followup; nil }
+    paste_followup = proc { arm_paste_undo }
     @callback_refs << paste_followup
     # Ruby/Tk wraps this in <>, so <Paste> is the <<Paste>> virtual event.
     @text.bind('<Paste>', paste_followup)
@@ -505,8 +506,21 @@ class EditorPane
 
   def note_history_change
     @app.last_keypress_time = Time.now
-    @app.mark_modified
+    @app.sync_modified_from_saved_text
     parse_and_update
+  end
+
+  # The opening separator has to run before Tk inserts the clipboard.
+  # Control-v and <<Paste>> both fire for one keyboard paste, so a second
+  # call while a paste is already armed must not open another undo group.
+  def arm_paste_undo
+    return unless text_editable?
+    return if @paste_undo_armed
+
+    @paste_undo_armed = true
+    @text.edit_separator
+    schedule_paste_followup
+    nil
   end
 
   def schedule_paste_followup
@@ -516,6 +530,8 @@ class EditorPane
   end
 
   def note_paste
+    @paste_undo_armed = false
+    @text.edit_separator
     @app.last_keypress_time = Time.now
     @app.mark_modified
     parse_after_paste
@@ -556,9 +572,7 @@ class EditorPane
     @text.edit_separator
     @text.replace("#{start_line - 1}.0", "#{end_line}.end", "#{block_text}\n#{prev_text}")
 
-    if has_selection
-      @text.tag_add('sel', "#{start_line - 1}.0", "#{start_line - 1}.0 + #{block_text.length} chars")
-    end
+    restore_moved_selection(start_line - 1, end_line - 1) if has_selection
 
     destination_line = if (start_line..end_line).cover?(current_line)
                          current_line - 1
@@ -581,7 +595,6 @@ class EditorPane
 
     current_line, current_col = @text.index('insert').split('.').map(&:to_i)
     total_lines = @text.index('end').split('.')[0].to_i - 1
-    return if current_line >= total_lines
 
     has_selection = @text.tag_ranges('sel').any?
     if has_selection
@@ -602,11 +615,16 @@ class EditorPane
     @text.edit_separator
     @text.replace("#{start_line}.0", "#{end_line + 1}.end", "#{next_text}\n#{block_text}")
 
-    if has_selection
-      @text.tag_add('sel', "#{start_line + 1}.0", "#{start_line + 1}.0 + #{block_text.length} chars")
-    end
+    restore_moved_selection(start_line + 1, end_line + 1) if has_selection
 
-    @text.mark_set('insert', "#{current_line + 1}.#{current_col}")
+    destination_line = if (start_line..end_line).cover?(current_line)
+                         current_line + 1
+                       elsif current_line == end_line + 1
+                         start_line
+                       else
+                         current_line
+                       end
+    @text.mark_set('insert', "#{destination_line}.#{current_col}")
     @text.see('insert')
     @text.edit_separator
     @app.mark_modified
@@ -635,5 +653,10 @@ class EditorPane
   def refresh_heading_cache
     @highlighter.rebuild_headers_cache
     @app.update_current_header
+  end
+
+  def restore_moved_selection(start_line, end_line)
+    @text.tag_remove('sel', '1.0', 'end')
+    @text.tag_add('sel', "#{start_line}.0", "#{end_line}.end")
   end
 end

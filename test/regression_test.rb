@@ -38,7 +38,7 @@ require 'markdown_editor'
 
 class FakeText
   attr_accessor :state
-  attr_reader :value, :cursor, :applied_tags
+  attr_reader :value, :cursor, :applied_tags, :edit_separators
 
   def initialize(value = '')
     @value = value
@@ -47,6 +47,7 @@ class FakeText
     @state = 'normal'
     @applied_tags = []
     @marks = {}
+    @edit_separators = 0
   end
 
   def value=(new_value)
@@ -116,7 +117,9 @@ class FakeText
 
   def see(_index); end
 
-  def edit_separator; end
+  def edit_separator
+    @edit_separators += 1
+  end
 
   def tag_add(tag, start_index, end_index)
     @applied_tags << [tag, start_index.to_s, end_index.to_s]
@@ -577,7 +580,7 @@ class EditorPaneRegressionTest < Minitest::Test
     marked = false
     refreshed = false
     app = Object.new
-    app.define_singleton_method(:mark_modified) { marked = true }
+    app.define_singleton_method(:sync_modified_from_saved_text) { marked = true }
     app.define_singleton_method(:last_keypress_time=) { |_value| }
     app.define_singleton_method(:update_current_header) { refreshed = true }
     app.define_singleton_method(:update_status_left) {}
@@ -637,6 +640,115 @@ class EditorPaneRegressionTest < Minitest::Test
     assert marked
     assert parsed
   end
+
+  def test_paste_is_one_undo_group_and_a_second_arm_is_ignored
+    pane = EditorPane.allocate
+    text = FakeText.new('hello')
+    app = Object.new
+    app.define_singleton_method(:mark_modified) {}
+    app.define_singleton_method(:last_keypress_time=) { |_value| }
+    app.define_singleton_method(:update_header_list) {}
+    app.define_singleton_method(:update_status_left) {}
+    highlighter = Object.new
+    highlighter.define_singleton_method(:parse_entire_document) {}
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    pane.instance_variable_set(:@highlighter, highlighter)
+    pane.instance_variable_set(:@paste_undo_armed, false)
+    pane.instance_variable_set(:@callback_refs, [])
+
+    pane.arm_paste_undo
+    pane.arm_paste_undo
+
+    assert_equal 1, text.edit_separators
+    assert pane.instance_variable_get(:@paste_undo_armed)
+
+    pane.note_paste
+
+    assert_equal 2, text.edit_separators
+    refute pane.instance_variable_get(:@paste_undo_armed)
+  end
+
+  def test_paste_does_not_arm_an_undo_group_when_read_only
+    pane = EditorPane.allocate
+    text = FakeText.new('hello')
+    text.define_singleton_method(:cget) { |_key| 'disabled' }
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@paste_undo_armed, false)
+
+    pane.arm_paste_undo
+
+    assert_equal 0, text.edit_separators
+    refute pane.instance_variable_get(:@paste_undo_armed)
+  end
+
+  def test_move_keeps_a_multi_line_selection_on_the_moved_lines
+    pane = pane_for_line_move("alpha\nbeta\ngamma")
+    text = pane.text
+    text.tag_add('sel', '2.0', '3.end')
+    text.mark_set('insert', '2.0')
+
+    pane.move_line_up
+
+    assert_equal "beta\ngamma\nalpha", text.value
+    assert_equal "beta\ngamma", text.get('sel.first', 'sel.last')
+
+    text.tag_remove('sel', '1.0', 'end')
+    text.tag_add('sel', '1.0', '2.end')
+    text.mark_set('insert', '1.0')
+    pane.move_line_down
+
+    assert_equal "alpha\nbeta\ngamma", text.value
+    assert_equal "beta\ngamma", text.get('sel.first', 'sel.last')
+  end
+
+  def test_move_down_uses_the_selection_when_the_cursor_is_on_the_last_line
+    pane = pane_for_line_move("a\nb\nc\nd")
+    text = pane.text
+    text.tag_add('sel', '1.0', '2.end')
+    text.mark_set('insert', '4.0')
+
+    pane.move_line_down
+
+    assert_equal "c\na\nb\nd", text.value
+    assert_equal "a\nb", text.get('sel.first', 'sel.last')
+    assert_equal '4.0', text.index('insert')
+  end
+
+  def test_duplicate_of_the_trailing_empty_line_adds_one_blank_line
+    pane = pane_for_line_move("alpha\n")
+    text = pane.text
+    text.mark_set('insert', '2.0')
+
+    pane.duplicate_line
+
+    assert_equal "alpha\n\n", text.value
+  end
+
+  def test_duplicate_of_the_last_line_does_not_insert_an_extra_blank
+    pane = pane_for_line_move('alpha')
+    text = pane.text
+    text.mark_set('insert', '1.0')
+
+    pane.duplicate_line
+
+    assert_equal "alpha\nalpha", text.value
+  end
+
+  def pane_for_line_move(value)
+    pane = EditorPane.allocate
+    text = FakeText.new(value)
+    app = Object.new
+    app.define_singleton_method(:mark_modified) {}
+    app.define_singleton_method(:update_current_header) {}
+    highlighter = Object.new
+    highlighter.define_singleton_method(:parse_line) { |_line_num| }
+    highlighter.define_singleton_method(:rebuild_headers_cache) {}
+    pane.instance_variable_set(:@text, text)
+    pane.instance_variable_set(:@app, app)
+    pane.instance_variable_set(:@highlighter, highlighter)
+    pane
+  end
 end
 
 class FakeTextRegressionTest < Minitest::Test
@@ -678,6 +790,7 @@ class FileOperationRegressionTest < Minitest::Test
 
       assert_equal "# Heading\n\nHello", fake_editor.text.value
       refute editor.is_modified
+      assert_equal "# Heading\n\nHello", editor.instance_variable_get(:@saved_text)
       assert_equal File.basename(file.path), status_center.text
     end
   end
@@ -719,6 +832,7 @@ class FileOperationRegressionTest < Minitest::Test
 
     assert_equal '', fake_editor.text.value
     refute editor.is_modified
+    assert_equal '', editor.instance_variable_get(:@saved_text)
     assert_equal 'Untitled.md', status_center.text
   end
 
@@ -883,6 +997,144 @@ class FileOperationRegressionTest < Minitest::Test
     button.define_singleton_method(:state) { held }
     button.define_singleton_method(:state=) { |value| held = value }
     button
+  end
+end
+
+class FileSafetyRegressionTest < Minitest::Test
+  def restore_dialogs
+    Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+    Tk.define_singleton_method(:getOpenFile) { |**_kwargs| nil }
+  end
+
+  def test_failed_open_names_the_path_and_leaves_the_document
+    editor = MarkdownEditor.allocate
+    fake = FakeEditor.new('keep me')
+    editor.instance_variable_set(:@editor, fake)
+    editor.instance_variable_set(:@is_modified, false)
+    editor.instance_variable_set(:@current_filepath, '/tmp/original.md')
+    editor.instance_variable_set(:@current_filename, 'original.md')
+    missing = File.join(Dir.tmpdir, 'rubyknotte-missing-open.md')
+    File.delete(missing) if File.exist?(missing)
+    messages = []
+    Tk.define_singleton_method(:getOpenFile) { |**_kwargs| missing }
+    Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'ok' }
+
+    begin
+      editor.open_file
+    ensure
+      restore_dialogs
+    end
+
+    assert_equal 'keep me', fake.text.value
+    assert_equal '/tmp/original.md', editor.instance_variable_get(:@current_filepath)
+    assert_equal 'original.md', editor.instance_variable_get(:@current_filename)
+    message = messages.first[:message]
+    assert_includes message, missing
+    assert_includes message, 'Could not open'
+    assert_includes message, 'The open document was not changed.'
+  end
+
+  def test_failed_save_names_the_path_and_leaves_the_document
+    Dir.mktmpdir('rubyknotte-save') do |dir|
+      editor = MarkdownEditor.allocate
+      fake = FakeEditor.new('new text')
+      status = FakeLabel.new
+      note = File.join(dir, 'notes.md')
+      blocked = File.join(dir, 'missing', 'notes.md')
+      File.write(note, 'old')
+      editor.instance_variable_set(:@editor, fake)
+      editor.instance_variable_set(:@status_center, status)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@current_filename, 'notes.md')
+      editor.instance_variable_set(:@is_modified, true)
+      editor.instance_variable_set(:@saved_text, 'old')
+      editor.instance_variable_set(:@backup_warning, 'Recovery not written')
+      status.text = 'notes.md'
+      messages = []
+      Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'ok' }
+
+      begin
+        editor.save_file(blocked)
+      ensure
+        restore_dialogs
+      end
+
+      assert_equal note, editor.instance_variable_get(:@current_filepath)
+      assert_equal 'notes.md', editor.instance_variable_get(:@current_filename)
+      assert editor.is_modified
+      assert_equal 'old', editor.instance_variable_get(:@saved_text)
+      assert_equal 'Recovery not written', editor.instance_variable_get(:@backup_warning)
+      assert_equal 'old', File.read(note)
+      assert_equal 'new text', fake.text.value
+      message = messages.first[:message]
+      assert_includes message, blocked
+      assert_includes message, 'Could not save'
+      assert_includes message, 'The file on disk and the open document were left unchanged.'
+    end
+  end
+
+  def test_failed_recovery_read_names_the_path_and_leaves_the_document
+    editor = MarkdownEditor.allocate
+    fake = FakeEditor.new('keep me')
+    editor.instance_variable_set(:@editor, fake)
+    editor.instance_variable_set(:@current_filepath, '/tmp/original.md')
+    editor.instance_variable_set(:@is_modified, false)
+    missing = File.join(Dir.tmpdir, 'rubyknotte-missing-recovery.md')
+    File.delete(missing) if File.exist?(missing)
+    messages = []
+    Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'ok' }
+
+    begin
+      refute editor.load_recovery_file(missing)
+    ensure
+      restore_dialogs
+    end
+
+    assert_equal 'keep me', fake.text.value
+    assert_equal '/tmp/original.md', editor.instance_variable_get(:@current_filepath)
+    refute editor.is_modified
+    message = messages.first[:message]
+    assert_includes message, missing
+    assert_includes message, 'The open document was not changed.'
+  end
+end
+
+class SavedTextRegressionTest < Minitest::Test
+  def editor_with(text)
+    editor = MarkdownEditor.allocate
+    editor.instance_variable_set(:@editor, FakeEditor.new(text))
+    editor.instance_variable_set(:@current_filename, 'notes.md')
+    editor.instance_variable_set(:@is_modified, false)
+    editor.define_singleton_method(:update_window_title) {}
+    editor
+  end
+
+  def test_undo_back_to_the_saved_text_clears_the_star_and_redo_sets_it
+    editor = editor_with('saved')
+    editor.instance_variable_set(:@saved_text, 'saved')
+    editor.instance_variable_set(:@is_modified, true)
+    text = editor.instance_variable_get(:@editor).text
+
+    editor.sync_modified_from_saved_text
+    refute editor.is_modified
+
+    text.value = 'edited'
+    editor.sync_modified_from_saved_text
+    assert editor.is_modified
+
+    text.value = 'saved'
+    editor.sync_modified_from_saved_text
+    refute editor.is_modified
+  end
+
+  def test_recovery_stays_dirty_because_it_has_no_saved_text
+    editor = editor_with('crash')
+    editor.instance_variable_set(:@saved_text, nil)
+    editor.instance_variable_set(:@is_modified, true)
+
+    editor.sync_modified_from_saved_text
+
+    assert editor.is_modified
   end
 end
 
@@ -1099,6 +1351,7 @@ class RecoveryRegressionTest < Minitest::Test
       assert_equal '/tmp/notes.md', editor.instance_variable_get(:@current_filepath)
       assert_equal 'notes.md', editor.instance_variable_get(:@current_filename)
       assert editor.is_modified
+      assert_nil editor.instance_variable_get(:@saved_text)
     end
   end
 
@@ -1147,6 +1400,7 @@ class RecoveryRegressionTest < Minitest::Test
       editor.save_file
 
       assert_equal 'saved text', File.read(note)
+      assert_equal 'saved text', editor.instance_variable_get(:@saved_text)
       refute File.exist?(editor.instance_variable_get(:@backup_file))
       refute File.exist?(editor.instance_variable_get(:@recovery_meta))
       assert_equal 'older', File.read("#{editor.instance_variable_get(:@backup_file)}.bak")
@@ -1218,6 +1472,7 @@ class RecoveryRegressionTest < Minitest::Test
       editor.instance_variable_set(:@current_filepath, original)
       editor.instance_variable_set(:@current_filename, 'notes.md')
       editor.instance_variable_set(:@is_modified, true)
+      editor.instance_variable_set(:@saved_text, 'old')
       editor.instance_variable_get(:@status_center).text = 'notes.md'
       editor.instance_variable_get(:@editor).text.value = 'new text'
       Tk.define_singleton_method(:getSaveFile) { |**_kwargs| blocked }
@@ -1228,6 +1483,7 @@ class RecoveryRegressionTest < Minitest::Test
       assert_equal 'notes.md', editor.instance_variable_get(:@current_filename)
       assert_equal 'notes.md', editor.instance_variable_get(:@status_center).text
       assert editor.is_modified
+      assert_equal 'old', editor.instance_variable_get(:@saved_text)
       assert_equal 'old', File.read(original)
     end
   end
@@ -1333,6 +1589,190 @@ class RecoveryRegressionTest < Minitest::Test
       assert_equal 0o600, File.stat(note).mode & 0o777
       refute Dir.children(dir).any? { |name| name.include?('.tmp') }
       refute editor.is_modified
+    end
+  end
+
+  def test_delete_refuses_while_this_window_holds_the_lock
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      backup = editor.instance_variable_get(:@backup_file)
+      File.write(backup, 'crash')
+      messages = []
+      Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'yes' }
+
+      begin
+        refute editor.delete_recovery_backups
+      ensure
+        Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+      end
+
+      assert_equal 'crash', File.read(backup)
+      assert_includes messages.first[:message], 'This window is using the recovery files'
+    end
+  end
+
+  def test_delete_removes_current_and_previous_when_unlocked
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      editor.instance_variable_set(:@recovery_writer, false)
+      backup = editor.instance_variable_get(:@backup_file)
+      meta = editor.instance_variable_get(:@recovery_meta)
+      File.write(backup, 'crash')
+      File.write(meta, '{}')
+      File.write("#{backup}.bak", 'older')
+      File.write("#{meta}.bak", '{}')
+      messages = []
+      Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'yes' }
+
+      begin
+        assert editor.delete_recovery_backups
+      ensure
+        Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+      end
+
+      refute File.exist?(backup)
+      refute File.exist?(meta)
+      refute File.exist?("#{backup}.bak")
+      refute File.exist?("#{meta}.bak")
+      assert_includes messages.first[:message], 'recovery.md'
+      assert_includes messages.first[:message], 'recovery.json.bak'
+    end
+  end
+
+  def test_delete_leaves_the_files_when_the_user_says_no
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      editor.instance_variable_set(:@recovery_writer, false)
+      backup = editor.instance_variable_get(:@backup_file)
+      File.write(backup, 'crash')
+      Tk.define_singleton_method(:messageBox) { |**_kwargs| 'no' }
+
+      begin
+        refute editor.delete_recovery_backups
+      ensure
+        Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+      end
+
+      assert_equal 'crash', File.read(backup)
+    end
+  end
+
+  def test_delete_refuses_when_another_process_holds_the_lock
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      editor.instance_variable_set(:@recovery_writer, false)
+      backup = editor.instance_variable_get(:@backup_file)
+      lock = editor.instance_variable_get(:@recovery_lock)
+      File.write(backup, 'crash')
+      File.write(lock, "1\n")
+      read_io, write_io = IO.pipe
+      holder = Process.spawn(
+        RbConfig.ruby, '-e',
+        'file = File.open(ARGV[0], File::RDWR); file.flock(File::LOCK_EX); $stdout.write("held\n"); $stdout.flush; sleep 30',
+        lock,
+        out: write_io
+      )
+      write_io.close
+      messages = []
+      begin
+        assert_equal "held\n", read_io.gets
+        Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'yes' }
+
+        refute editor.delete_recovery_backups
+
+        assert_equal 'crash', File.read(backup)
+        assert_includes messages.first[:message], 'Another RubykNotte window'
+      ensure
+        Tk.define_singleton_method(:messageBox) { |**_kwargs| 'ok' }
+        begin
+          Process.kill('TERM', holder)
+        rescue Errno::ESRCH
+          nil
+        end
+        Process.wait(holder) rescue nil
+        read_io.close
+      end
+    end
+  end
+
+  def test_failed_background_backup_sets_a_status_warning_until_the_next_write
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      editor.instance_variable_set(:@is_modified, true)
+      editor.define_singleton_method(:write_backup_atomic) { |_content| raise Errno::EACCES }
+
+      editor.perform_background_backup
+
+      assert_equal 'Recovery not written', editor.instance_variable_get(:@backup_warning)
+
+      editor.define_singleton_method(:write_backup_atomic) { |_content| }
+      editor.perform_background_backup
+
+      assert_nil editor.instance_variable_get(:@backup_warning)
+    end
+  end
+
+  def test_undo_back_to_saved_text_clears_the_recovery_of_that_file
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      note = File.join(dir, 'notes.md')
+      backup = editor.instance_variable_get(:@backup_file)
+      meta = editor.instance_variable_get(:@recovery_meta)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@current_filename, 'notes.md')
+      editor.instance_variable_set(:@saved_text, 'saved')
+      editor.instance_variable_set(:@is_modified, true)
+      editor.instance_variable_set(:@backup_warning, 'Recovery not written')
+      editor.instance_variable_get(:@editor).text.value = 'saved'
+      File.write(backup, 'unsaved edit')
+      File.write("#{backup}.bak", 'older')
+      File.write(meta, JSON.generate('path' => note, 'filename' => 'notes.md'))
+
+      editor.sync_modified_from_saved_text
+
+      refute editor.is_modified
+      refute File.exist?(backup)
+      refute File.exist?(meta)
+      assert_equal 'older', File.read("#{backup}.bak")
+      assert_nil editor.instance_variable_get(:@backup_warning)
+    end
+  end
+
+  def test_undo_back_to_saved_text_keeps_another_files_recovery
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      note = File.join(dir, 'notes.md')
+      backup = editor.instance_variable_get(:@backup_file)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@saved_text, 'saved')
+      editor.instance_variable_set(:@is_modified, true)
+      editor.instance_variable_get(:@editor).text.value = 'saved'
+      File.write(backup, 'other crash')
+      File.write(editor.instance_variable_get(:@recovery_meta), JSON.generate('path' => '/tmp/other.md', 'filename' => 'other.md'))
+
+      editor.sync_modified_from_saved_text
+
+      refute editor.is_modified
+      assert_equal 'other crash', File.read(backup)
+    end
+  end
+
+  def test_becoming_dirty_again_does_not_delete_recovery
+    Dir.mktmpdir('rubyknotte-recovery') do |dir|
+      editor = setup_editor(dir)
+      note = File.join(dir, 'notes.md')
+      backup = editor.instance_variable_get(:@backup_file)
+      editor.instance_variable_set(:@current_filepath, note)
+      editor.instance_variable_set(:@saved_text, 'saved')
+      editor.instance_variable_set(:@is_modified, false)
+      editor.instance_variable_get(:@editor).text.value = 'edited'
+      File.write(backup, 'edited')
+      File.write(editor.instance_variable_get(:@recovery_meta), JSON.generate('path' => note, 'filename' => 'notes.md'))
+
+      editor.sync_modified_from_saved_text
+
+      assert editor.is_modified
+      assert_equal 'edited', File.read(backup)
     end
   end
 end

@@ -113,7 +113,7 @@ else default Return
 
 ### Ctrl+Shift+D / Ctrl+Up / Ctrl+Down
 
-Duplicate current line; move current line or selected block up/down, re-applying `sel` when there was a selection. These mark the document dirty.
+Duplicate current line, including a trailing empty line as one blank line. Move the current line or selected block up or down. The selection is cleared and put back on the moved lines. A move that would leave the document is refused. These mark the document dirty.
 
 Ctrl+Shift+D is bound for both `D` and `d`, because Tk often delivers the lowercase keysym. The Text class Ctrl+D delete binding is disabled so it cannot delete a character instead. Ctrl+Up and Ctrl+Down are bound as both `Control-Up` and `Control-Key-Up`.
 
@@ -135,9 +135,9 @@ If next character matches and a mark sits at the cursor, skip and consume the ma
 
 Any KeyRelease cancels the previous 300ms timer and starts a new one → `parse_and_update` (current + previous line, header cache, status).
 
-Ctrl+V schedules `parse_after_paste` after 100ms (full document).
+Ctrl+V and the paste virtual event both call `arm_paste_undo`. The second call in the same paste does not open another group. The opening `edit_separator` runs before Tk inserts the clipboard. `Tk.after(0)` then closes the group, marks the document dirty, and runs `parse_after_paste` (full document).
 
-First non-navigation keystroke after a clean save calls `mark_modified` (tab gets `* `).
+The first non-navigation keystroke after a clean save calls `mark_modified`. Undo and redo do not. They call `sync_modified_from_saved_text`, which compares the buffer with the last New, Open, or Save.
 
 ## Find & Replace
 
@@ -181,6 +181,14 @@ schedule_next_backup_check(10000)
 if this window is the writer, and the document is modified,
 and idle > 2s (or due ≥ 5s while still typing)
   → atomic write to recovery.md and recovery.json
+  → a failed write sets the status note "Recovery not written"
+     (no dialog). The next successful write or save clears it
 ```
+
+Undo back to the saved text deletes the current recovery when the sidecar belongs to the open file. It does not delete another file's recovery, and it does not delete the `.bak` copy.
+
+File → Delete Recovery Backup… deletes the current pair and the `.bak` pair. It refuses, and deletes nothing, while this window is the writer or another live process holds `recovery.pid`. The lock is held across the delete when this window is not the writer.
+
+A failed Open, Save, or recovery read names the path and says the open document was left unchanged. The path and the buffer stay as they were.
 
 On uncaught exception: `emergency_save!` (only if this window holds the lock) then `Tk.exit`. Quit releases `recovery.pid`.

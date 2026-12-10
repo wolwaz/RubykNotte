@@ -4,9 +4,7 @@
 
 A lightweight Markdown note editor written in pure Ruby + Tk.
 
-**Current release: v0.5.0** (branch `main`)
-
-**In progress: v0.5.0** — UI consistency pass (menu/toolbar separation, status heading, Light theme, themed dialogs).
+**Current release: v0.5.1**
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
@@ -31,7 +29,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full history.
 ruby tknote.rb
 ```
 
-## Features (v0.5.0)
+## Features (v0.5.1)
 
 ### Core
 - **Markdown highlighting** — H1–H6, bold (`**...**`), italic (`*...*`), bold+italic (`***...***`), inline code (`` `...` ``), strikethrough (`~~...~~`), blockquotes (`>`), horizontal rules (`---`, `***`, `___`)
@@ -55,13 +53,17 @@ ruby tknote.rb
 - New / Open / Save / **Save As** / Quit with unsaved-changes prompts on New, Open, Recovery, and Quit
 - Window title shows `filename — RubykNotte` (with `*` when dirty)
 - Improved undo boundaries via `edit_separator` around formatting actions
+- Paste is one undo step. Undo back to the last New, Open, or Save clears the dirty star and that file's recovery
+- A moved selection stays on the moved lines. Duplicating the empty line at the end of the file adds one blank line
 
 ### Reliability
 - Emergency crash recovery backups under `~/.markdown_editor_backups/`
 - Atomic backup writes; latest `recovery.md` plus one previous `recovery.md.bak`
 - Startup asks to restore a non-empty recovery. New and Open do not rotate it
 - Recovery remembers the source file (`recovery.json`) so Save can write it back
-- A successful save clears the current recovery. A second window does not overwrite it
+- A successful save clears the current recovery. Undo back to the saved text does the same when that recovery belongs to the open file. A second window does not overwrite it
+- A failed crash-recovery write shows "Recovery not written" in the status bar. It is not a dialog
+- File → Delete Recovery Backup… removes the current recovery and the previous copy, and refuses while this window or another live window holds the lock
 - Theme, zoom, line spacing, and padding stored in `~/.markdown_editor_backups/settings.json`
 - **Open Recovery Backup…** shows Latest and Previous (name, time, size, first line) and does not rotate the chosen file
 - Crash handler attempts an emergency save before exit
@@ -77,15 +79,14 @@ ruby tknote.rb
 - Multi-tab editing (notebook removed from single-file chrome; can return later)
 - Fenced code blocks, links, images, tables, task lists
 - Periodic named autosave and long-term version history (recovery backups only)
+- Settings page, per-format Markdown styles, and numeric spacing fields (spacing and padding are still View menu steps)
 - Sidebar, focus mode, fullscreen, font family, typewriter scrolling
 
 ## Known issues
 
-- Some header-popup and selection behaviors can still be flaky across platforms
-- Line move may not preserve complex multi-line selections perfectly
+- Paste as one undo step is covered by the headless suite. A real Tk window has not confirmed one Ctrl+Z yet
 - Nested mixed emphasis inside other spans is still limited by the line-based parser
 - Full GUI behavior still needs manual testing beyond CI
-- Outside-click close on the headings popup is still weak
 
 ## License
 
