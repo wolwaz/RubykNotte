@@ -21,7 +21,7 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 `v0.5-split` is the rest of this release. The editor is split into modules, and the paths that could drop an edit, point Save As at the wrong file, or refuse to start are closed. No new writing subsystem yet.
 
-`v0.5.1` is the editing reliability slice. Paste is one undo group. Undo and redo follow the text from the last New, Open, or Save. A moved selection stays on the moved lines.
+`v0.5.1` is the editing reliability slice. Paste is one undo group. Undo and redo follow the text from the last New, Open, or Save, and undo back to that text clears that file's recovery. A moved selection stays on the moved lines. A failed Open or Save names the path and leaves the document unchanged. Delete Recovery Backup refuses while this window holds the lock.
 
 ### Already in place
 
@@ -45,7 +45,7 @@ Features are added only when they help writing, planning, editing, safety, navig
 - [x] Manual `edit_separator` boundaries around major edits
 - [x] Save As with overwrite confirmation. A failed write does not change the open path
 - [x] Horizontal-rule Enter shortcut from a scaffolded `***` pair
-- [x] Undo / Redo on the toolbar. Both mark the document dirty
+- [x] Undo / Redo on the toolbar. Both follow the last New, Open, or Save instead of always turning the star on
 - [x] Read-only disables the editing buttons and ignores edit commands until New, Open, or Restore
 
 #### Safety (baseline)
@@ -57,7 +57,7 @@ Features are added only when they help writing, planning, editing, safety, navig
 - [x] Open Recovery Backup menu action (does not rotate away the chosen file)
 - [x] Crash handler attempts emergency save before exit
 - [x] Unsaved-changes prompt on Quit, New, Open, and Recovery
-- [x] Undo, redo, and paste mark the document dirty and refresh highlighting
+- [x] Undo and redo follow the last New, Open, or Save. Paste marks the document dirty and refreshes highlighting
 
 #### Engineering
 - [x] Modules: `tknote.rb` launches; `markdown_editor.rb`, `editor_pane.rb`, `markdown_highlighter.rb`, `find_replace_dialog.rb`, `theme.rb`, and `user_settings.rb` hold the app. Load from `lib/` or the script directory

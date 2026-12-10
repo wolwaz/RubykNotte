@@ -19,6 +19,9 @@ Editing reliability. No new writing features.
 - File → Delete Recovery Backup… removes the current recovery and the previous copy. It refuses while this window, or another live window, holds the recovery lock
 - A failed crash-recovery write shows "Recovery not written" in the status bar instead of a dialog. The note clears after the next successful write or save
 
+### Changed
+- Docs describe the v0.5.1 undo, recovery, and file-error behavior. The settings page, font family, numeric spacing, and per-format styles stay on the roadmap and are not in this release
+
 ### Validation
 - Regression coverage for the paste undo pair, the saved-text dirty flag, multi-line move selection, and the trailing empty-line duplicate
 - Regression coverage for failed open and save, recovery delete, and the backup warning

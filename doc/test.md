@@ -9,14 +9,15 @@ ruby -Itest test/regression_test.rb
 
 The suite loads application classes **without** starting Tk/Tile. It is not a substitute for the GUI checklist below.
 
-## Automated coverage (v0.3.0 + v0.4.1 + v0.4.2 + v0.4.3)
+## Automated coverage (through v0.5.1)
 
 - H1–H6 header discovery
 - Bold, italic, bold+italic, inline code, strikethrough, blockquote, and HR tags
 - Backward Find wrap-around
 - Italic insertion without a selection
-- Empty-line duplication
+- Empty-line duplication, including the trailing empty line as one blank line
 - Open file loads contents and clears modified (after discard confirm)
+- A failed Open or Save names the path and leaves the buffer and path unchanged
 - Open/New abort when unsaved-change confirmation is cancelled
 - New file clears the buffer
 - HR Enter shortcut keeps `***` and drops the mirrored closers
@@ -26,7 +27,12 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - Spacing and padding stop at the same maximum that is saved
 - `persist_settings` writes current editor values and is a no-op without `@settings`
 - Replace current marks the buffer dirty; duplicate and move-line-up do too
+- Paste arms one undo group, and a second arm from the same paste does not open another
+- Undo and redo set the dirty star from the last New, Open, or Save. Undo back to that text clears the recovery that belongs to the open file
+- A moved multi-line selection stays on the moved lines
 - Recovery rotation, startup restore/decline, New leaving recovery in place, summaries, save clearing the current copy, sidecar path, and the recovery lock
+- Delete Recovery Backup refuses while this window or another live process holds the lock, and removes both copies when it does not
+- A failed background backup sets "Recovery not written" until the next successful write
 
 ## Manual test checklist
 
@@ -35,10 +41,10 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - [ ] New with unsaved changes → Save / Don't Save / Cancel
 - [ ] Open existing `.md` file → contents appear, tab shows filename
 - [ ] Open with unsaved changes → Save / Don't Save / Cancel
-- [ ] Open non-existent / unreadable file → error dialog, editor unchanged
+- [ ] Open non-existent / unreadable file → error dialog names the path, editor unchanged
 - [ ] Save new file → save dialog appears, file created on disk
 - [ ] Save As (Ctrl+Shift+S) → prompts for new filename, checks overwrite
-- [ ] Save when file is read-only on disk → error dialog
+- [ ] Save when file is read-only on disk → error dialog names the path, file and editor unchanged
 - [ ] Quit with unsaved changes → yes/no/cancel prompt
 - [ ] Quit with no changes → exits immediately
 - [ ] Tab shows `* ` prefix after first keystroke
@@ -53,7 +59,11 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - [ ] Open Recovery Backup → Latest and Previous show name, time, size, and the first line
 - [ ] Open Recovery Backup does **not** delete the file that was just loaded
 - [ ] A second window shows that it will not write recovery
+- [ ] File → Delete Recovery Backup… does nothing while this window holds the lock
+- [ ] After the writer has quit, a window that does not hold the lock can delete the current recovery and the `.bak` copy
 - [ ] No recovery data exists → "No Recovery Data" info dialog
+- [ ] Undo back to the last save clears the dirty star and that file's `recovery.md`
+- [ ] A failed background backup shows "Recovery not written" in the status bar, not a dialog
 
 ### Markdown highlighting
 - [ ] `# Header` → H1 styling, `#` is muted
@@ -88,7 +98,9 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - [ ] Ctrl+I with selection → wraps in `*`
 - [ ] Ctrl+I without selection → inserts `**`, cursor in middle
 - [ ] Ctrl+Z → undo
-- [ ] Ctrl+Y → redo
+- [ ] Paste, then one Ctrl+Z → the whole paste is gone
+- [ ] Ctrl+Y → redo, and the dirty star matches the last saved text
+- [ ] Ctrl+Shift+D on the last empty line → one new blank line, not two
 - [ ] Ctrl+Shift+D → duplicates current line, cursor on new line
 - [ ] Ctrl+Up / Ctrl+Down → moves line (cursor column preserved)
 - [ ] Ctrl+Up on line 1 / Ctrl+Down on last line → no-op
@@ -131,7 +143,7 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - [ ] Change zoom / spacing / padding, quit, reopen → values restored
 
 ### Themes
-- [ ] Theme → Sepia / Dark
+- [ ] Theme → Sepia / Dark / Light
 - [ ] Code, quote, HR, and strike colors follow the theme
 - [ ] All UI elements update: menubar, toolbar, text, scrollbar, menus, status
 - [ ] Switch theme, quit, reopen → last theme restored
@@ -151,9 +163,9 @@ When changing X, re-test Y:
 | `parse_line` regex | Headers, bold, italic, `***`, code, strike, quote, HR |
 | Auto-close logic | Scaffold `*` / `` ` ``, skip `[` / `(`, reset on open |
 | `handle_return` | Lists + HR shortcut |
-| `move_line_up/down` | Selection preservation, first/last line |
-| `save_file` / `save_as_file` / `confirm_discard_changes` | New, Open, Recovery, Quit |
-| `apply_theme` | Both themes, code/quote/HR/strike tags |
+| `move_line_up/down` | Selection stays on the moved lines, first/last line |
+| `save_file` / `save_as_file` / `confirm_discard_changes` | New, Open, Recovery, Quit; a failed write names the path |
+| `apply_theme` | Sepia, Dark, and Light; code/quote/HR/strike tags |
 | `persist_settings` / `UserSettings` | Restart restores theme/zoom/spacing/padding; corrupt JSON still starts |
 | `replace_all` | Cursor, scroll, backrefs |
-| Backup logic | Idle trigger, startup rotate, recovery without clobber |
+| Backup logic | Idle trigger, startup rotate, recovery without clobber, undo clearing an owned recovery, delete while the lock is held |

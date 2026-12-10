@@ -1,6 +1,6 @@
 # Architecture Overview
 
-A single-window Markdown note editor written in Ruby/Tk. It provides live syntax highlighting, find/replace, header navigation, auto-pairing of `*`, `` ` ``, `[]`, and `()`, line moving/duplication, background crash recovery, two themes (sepia, dark), and local persistence of theme/zoom/spacing/padding.
+A single-window Markdown note editor written in Ruby/Tk. It provides live syntax highlighting, find/replace, header navigation, auto-pairing of `*`, `` ` ``, `[]`, and `()`, line moving/duplication, background crash recovery, three themes (sepia, dark, light), and local persistence of theme/zoom/spacing/padding.
 
 ## High-level component diagram
 
@@ -9,7 +9,7 @@ A single-window Markdown note editor written in Ruby/Tk. It provides live syntax
 │                        MarkdownEditor                        │
 │                                                              │
 │  ┌─────────┐  ┌──────────┐  ┌──────────────────────────────┐ │
-│  │ Menubar │  │ Toolbar  │  │          Notebook            │ │
+│  │ Menubar │  │ Toolbar  │  │         Editor frame         │ │
 │  └─────────┘  └──────────┘  │  ┌────────────────────────┐  │ │
 │                              │  │       Tab Frame        │  │ │
 │                              │  │  ┌──────────────────┐  │  │ │
@@ -37,13 +37,12 @@ A single-window Markdown note editor written in Ruby/Tk. It provides live syntax
 ```
 MarkdownEditor  (root TkRoot)
     ├── @menubar           (File / Edit / View / Theme + Headings button)
-    ├── @toolbar           (Bold / Italic / H1–H6 / Read-Only)
-    ├── @notebook          (single tab currently)
-    │       └── @tab_frame
-    │             ├── @status_bar  (left / center / right labels)
-    │             └── @editor      (EditorPane)
-    │                    ├── @text         (TkText)
-    │                    └── @highlighter  (MarkdownHighlighter)
+    ├── @toolbar           (Bold / Italic / H1–H6 / Undo / Redo / Read-Only)
+    ├── @tab_frame         (editor frame; the fake notebook tab is gone)
+    │       ├── @status_bar  (left / center / right labels)
+    │       └── @editor      (EditorPane)
+    │              ├── @text         (TkText)
+    │              └── @highlighter  (MarkdownHighlighter)
     ├── @find_dialog       (FindReplaceDialog, lazy)
     ├── @goto_dialog       (TkToplevel, lazy)
     ├── @header_popup      (TkToplevel, lazy)
@@ -52,7 +51,7 @@ MarkdownEditor  (root TkRoot)
 
 ## Class: Theme
 
-Module of design tokens. `SPACING`, `FONTS`, and `THEMES[:sepia|:dark]`. v0.3.0 adds `code_bg`, `code_fg`, `blockquote_fg`, `hr_color`, `strike_fg`.
+Module of design tokens. `SPACING`, `FONTS`, and `THEMES[:sepia|:dark|:light]`. v0.3.0 adds `code_bg`, `code_fg`, `blockquote_fg`, `hr_color`, `strike_fg`.
 
 ## Class: UserSettings
 
@@ -88,8 +87,9 @@ Owns the TkText, scrollbar, highlighter, shortcuts, auto-close marks, and line h
 | `handle_return` | HR shortcut, then list continuation |
 | `parse_after_paste` | Full re-parse after Ctrl+V |
 | `parse_and_update` | Debounced: current line + headers + status |
-| `move_line_up` / `move_line_down` | Swap block with neighbor; keep selection |
-| `duplicate_line` | Duplicate current line below |
+| `move_line_up` / `move_line_down` | Swap block with neighbor; keep the selection on the moved lines |
+| `duplicate_line` | Duplicate current line below, including a trailing empty line as one blank line |
+| `arm_paste_undo` / `note_paste` | One undo group for a paste. Control-v and `<<Paste>>` share that group |
 | `cancel_timers` | Cancel parse debounce on quit |
 
 Readers: `:text`, `:highlighter`, `:app`, `:debounce_timer`.
@@ -122,9 +122,18 @@ Notable methods added or changed in v0.4.1:
 | `change_spacing` / `change_text_padding` | Change layout within the saved range (spacing 0–40, padding 2–100), then persist |
 | `disable_tk_emacs_bindings` | Also stops Ctrl-D and Ctrl-Up/Down on the Text class |
 
-Accessors: `:is_modified`, `:notebook`, `:tab_frame`, `:status_left`, `:root`, `:current_theme`, `:last_keypress_time`.
+Notable methods added or changed in v0.5.1:
 
-Instance state includes `@settings`, `@text_padding_x`, `@text_padding_y`, `@backup_dir`, `@backup_file`, `@backup_check_timer`, `@backup_due_time`.
+| Method | Description |
+|---|---|
+| `sync_modified_from_saved_text` | Set the dirty star by comparing the buffer with the last New, Open, or Save. A restored recovery has no saved text, so it stays dirty |
+| `report_file_error` | Name the path that failed, and say the open document was left unchanged |
+| `delete_recovery_backups` | Delete the current recovery and the previous copy. Refuse while this window, or another live window, holds the lock |
+| `note_backup_warning` | Show "Recovery not written" in the status bar after a failed background backup. Clear it after the next successful write or save |
+
+Accessors: `:is_modified`, `:tab_frame`, `:status_left`, `:root`, `:current_theme`, `:last_keypress_time`.
+
+Instance state includes `@settings`, `@saved_text`, `@text_padding_x`, `@text_padding_y`, `@backup_dir`, `@backup_file`, `@recovery_meta`, `@backup_warning`, `@backup_check_timer`, `@backup_due_time`.
 
 ## Invariants
 
@@ -132,7 +141,8 @@ Instance state includes `@settings`, `@text_padding_x`, `@text_padding_y`, `@bac
 
 - Buffer equals file contents
 - `@is_modified == false`
-- Tab and status show basename
+- `@saved_text` is the text the widget is holding, not a second copy of the raw file bytes
+- Window title and status show the basename, with no dirty star
 - Auto-close marks reset
 - Undo stack reset
 - Highlighter has parsed the whole document
@@ -140,12 +150,15 @@ Instance state includes `@settings`, `@text_padding_x`, `@text_padding_y`, `@bac
 ### After `save_file` (success)
 
 - `@is_modified == false`
-- Tab name has no `*` prefix
+- `@saved_text` equals the bytes just written
+- Window title has no dirty star
+- The "Recovery not written" status note is cleared
 
 ### After `new_file`
 
 - Empty buffer, `Untitled.md`, no path
 - `@is_modified == false`
+- `@saved_text` is empty
 - Recovery files are left where they are
 
 ### After `open_recovery_file`
@@ -153,7 +166,18 @@ Instance state includes `@settings`, `@text_padding_x`, `@text_padding_y`, `@bac
 - Buffer equals chosen backup
 - Source path from `recovery.json` is restored when present; otherwise Untitled
 - Document is marked modified
+- `@saved_text` is nil, so undo cannot clear the star
 - Chosen backup file is left in place (not rotated)
+
+### After undo or redo
+
+- The dirty star matches whether the buffer equals `@saved_text`
+- If it matches, and the recovery sidecar belongs to the open file, the current recovery is deleted. Another file's recovery is left alone. The `.bak` copy is left alone
+
+### After a failed Open, Save, or recovery read
+
+- The path and the buffer are unchanged
+- The dialog names the path and says the open document was left unchanged
 
 ### After `save_file` (success), recovery
 

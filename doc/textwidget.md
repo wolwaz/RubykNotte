@@ -24,6 +24,8 @@ Initialized inside `EditorPane#initialize`:
 
 `autoseparators false` is set so undo granularity is controlled with explicit `edit_separator` calls during formatting and text manipulation.
 
+A paste opens one separator before Tk inserts the clipboard and closes it on the next idle. Control-v and `<<Paste>>` share that group. Typed characters can still be one undo step per keystroke.
+
 ## Runtime configuration
 
 ### Theming (`apply_theme`)

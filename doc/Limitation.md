@@ -13,9 +13,9 @@
 ## Editor Behavior
 
 - **Single tab only** — The notebook has one tab. Multiple files cannot be open simultaneously.
-- **No multi-file auto-save** — One window keeps a single crash recovery (`recovery.md`, plus one previous `.bak`) and a `recovery.json` sidecar with the source path. New and Open do not rotate it. A second window does not write recovery while the first is running. There is no version history.
+- **No multi-file auto-save** — One window keeps a single crash recovery (`recovery.md`, plus one previous `.bak`) and a `recovery.json` sidecar with the source path. New and Open do not rotate it. A second window does not write recovery while the first is running. There is no version history. File → Delete Recovery Backup… refuses while this window holds the lock, so the normal one-window session cannot delete those files from the menu. A failed background backup is a status-bar note (`Recovery not written`), not a dialog.
 - **No file watching** — If the file changes on disk while open in the editor, no reload prompt is shown.
-- **Undo granularity** — `autoseparators false` is used; manual `edit_separator` calls are placed strategically, but consecutive character inserts may still result in per-keystroke undo steps depending on binding flow.
+- **Undo granularity** — `autoseparators false` is used. Paste is one undo group. Format, replace, and line move each sit between one pair of separators. Consecutive character inserts may still be one step per keystroke. The headless suite covers the paste group; a real Tk window has not confirmed that one Ctrl+Z removes a whole paste.
 - **No drag-and-drop** — Files cannot be dropped onto the window to open them.
 - **Word wrap is hardcoded** — `wrap 'word'`; no option for no-wrap or char-wrap.
 
@@ -41,8 +41,7 @@
 
 ## Themes
 
-- **Only two themes** — Sepia and Dark. No light/white theme, no user customization.
-- **Font family is hardcoded** — Noto Sans. If not installed, Tk falls back silently to a default which may look different. Inline code uses Courier.
+- **Three themes, no per-format styles yet** — Sepia, Dark, and neutral Light. Heading, bold, italic, code, quote, strike, and horizontal-rule styles are still fixed by the theme. Font family is hardcoded to Noto Sans. If it is not installed, Tk falls back silently to a default which may look different. Inline code uses Courier.
 - **Settings file is JSON** — Theme, zoom, spacing, and padding are stored in `~/.markdown_editor_backups/settings.json`. A corrupt file is ignored and defaults are used. Unknown theme names fall back to Sepia.
 
 ## Platform
