@@ -753,6 +753,10 @@ class MarkdownEditor
 
     @popup_list.bind('Return', header_jump_proc)
     @popup_list.bind('Double-Button-1', header_jump_proc)
+
+    header_prefix_proc = proc { |ev| note_header_key(headers, ev) }
+    @callback_refs << header_prefix_proc
+    @popup_list.bind('KeyPress', header_prefix_proc)
     
     header_escape_proc1 = proc { close_header_popup }
     @callback_refs << header_escape_proc1
@@ -818,6 +822,57 @@ class MarkdownEditor
     @header_popup_scroll = nil
     @popup_list = nil
     @popup_list_frame = nil
+    @header_prefix = ''
+    @header_prefix_at = nil
+  end
+
+  # The list text is indented by heading level. The prefix matches the
+  # heading words, not those spaces. No extra search field.
+  def header_match_index(headers, prefix)
+    needle = prefix.to_s.downcase
+    return nil if needle.empty?
+
+    headers.each_with_index do |header, idx|
+      label = header[:text].to_s.sub(/\A\s+/, '').downcase
+      return idx if label.start_with?(needle)
+    end
+    nil
+  end
+
+  def note_header_key(headers, event)
+    key = event.respond_to?(:keysym) ? event.keysym.to_s : event.to_s
+    if key == 'BackSpace'
+      note_header_prefix(headers, :backspace)
+      'break'
+    elsif key == 'space'
+      note_header_prefix(headers, ' ')
+      'break'
+    elsif key.length == 1
+      note_header_prefix(headers, key)
+      'break'
+    end
+  end
+
+  def note_header_prefix(headers, key)
+    now = Time.now
+    if @header_prefix_at && now - @header_prefix_at > 1
+      @header_prefix = ''
+    end
+    @header_prefix_at = now
+    @header_prefix = @header_prefix.to_s
+    @header_prefix = if key == :backspace
+                       @header_prefix[0...-1].to_s
+                     else
+                       @header_prefix + key.to_s
+                     end
+    idx = header_match_index(headers, @header_prefix)
+    return nil if idx.nil? || !@popup_list
+
+    @popup_list.selection_clear(0, 'end')
+    @popup_list.selection_set(idx)
+    @popup_list.activate(idx) if @popup_list.respond_to?(:activate)
+    @popup_list.see(idx)
+    idx
   end
 
   def open_find_dialog

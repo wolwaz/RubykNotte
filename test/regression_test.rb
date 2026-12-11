@@ -427,6 +427,128 @@ class FindReplaceRegressionTest < Minitest::Test
     assert marked
     assert_equal 'beta beta', editor.text.value
   end
+
+  def test_find_reports_which_match_this_is
+    editor = FakeEditor.new('alpha beta alpha')
+    dialog = find_dialog(editor, 'alpha')
+    editor.text.mark_set('insert', '1.0')
+
+    dialog.find(:forward)
+    assert_equal '1 of 2', dialog.instance_variable_get(:@match_count_text)
+    assert_equal '1.0', editor.text.index('sel.first')
+
+    dialog.find(:forward)
+    assert_equal '2 of 2', dialog.instance_variable_get(:@match_count_text)
+    assert_equal '1.11', editor.text.index('sel.first')
+
+    dialog.find(:forward)
+    assert_equal '1 of 2', dialog.instance_variable_get(:@match_count_text)
+    assert_equal '1.0', editor.text.index('sel.first')
+  end
+
+  def test_find_stays_inside_the_selection_captured_when_the_dialog_opens
+    editor = FakeEditor.new('alpha beta alpha')
+    editor.text.tag_add('sel', '1.6', '1.16')
+    dialog = find_dialog(editor, 'alpha')
+    dialog.capture_search_scope
+
+    dialog.find(:forward)
+
+    assert_equal '1.11', editor.text.index('sel.first')
+    assert_equal '1.16', editor.text.index('sel.last')
+    assert_equal '1 of 1', dialog.instance_variable_get(:@match_count_text)
+
+    dialog.find(:forward)
+
+    assert_equal '1.11', editor.text.index('sel.first')
+    assert_equal 'alpha beta alpha', editor.text.value
+  end
+
+  def test_replace_all_leaves_text_outside_the_selection
+    editor = FakeEditor.new('alpha beta alpha')
+    editor.app.define_singleton_method(:mark_modified) {}
+    editor.text.tag_add('sel', '1.6', '1.16')
+    dialog = find_dialog(editor, 'alpha', 'BETA')
+    dialog.capture_search_scope
+
+    dialog.replace_all
+
+    assert_equal 'alpha beta BETA', editor.text.value
+    assert_equal '0 of 0', dialog.instance_variable_get(:@match_count_text)
+  end
+
+  def test_replace_current_uses_a_match_inside_the_selection
+    editor = FakeEditor.new('alpha KEEP alpha')
+    editor.app.define_singleton_method(:mark_modified) {}
+    editor.text.tag_add('sel', '1.6', '1.16')
+    dialog = find_dialog(editor, 'alpha', 'Z')
+    dialog.capture_search_scope
+
+    dialog.replace_current
+    assert_equal 'alpha KEEP alpha', editor.text.value
+    assert_equal '1.11', editor.text.index('sel.first')
+
+    dialog.replace_current
+    assert_equal 'alpha KEEP Z', editor.text.value
+  end
+
+  def find_dialog(editor, pattern, replacement = '')
+    dialog = FindReplaceDialog.allocate
+    dialog.instance_variable_set(:@editor, editor)
+    dialog.instance_variable_set(:@text, editor.text)
+    dialog.instance_variable_set(:@find_entry, Struct.new(:value).new(pattern))
+    dialog.instance_variable_set(:@replace_entry, Struct.new(:value).new(replacement))
+    dialog.instance_variable_set(:@match_case, Struct.new(:value).new('0'))
+    dialog.instance_variable_set(:@use_regex, Struct.new(:value).new('0'))
+    dialog
+  end
+end
+
+class HeaderPrefixRegressionTest < Minitest::Test
+  def headers
+    [
+      { line: 1, text: 'Notes' },
+      { line: 4, text: '    Other' },
+      { line: 9, text: 'Apple' }
+    ]
+  end
+
+  def editor_with_list
+    editor = MarkdownEditor.allocate
+    selected = nil
+    list = Object.new
+    list.define_singleton_method(:selection_clear) { |*| }
+    list.define_singleton_method(:selection_set) { |idx| selected = idx }
+    list.define_singleton_method(:see) { |*| }
+    list.define_singleton_method(:selected) { selected }
+    editor.instance_variable_set(:@popup_list, list)
+    [editor, list]
+  end
+
+  def test_prefix_matches_the_first_heading_and_ignores_the_indent
+    editor = MarkdownEditor.allocate
+
+    assert_equal 0, editor.header_match_index(headers, 'n')
+    assert_equal 2, editor.header_match_index(headers, 'ap')
+    assert_equal 1, editor.header_match_index(headers, 'ot')
+    assert_nil editor.header_match_index(headers, 'zzz')
+    assert_nil editor.header_match_index(headers, '')
+  end
+
+  def test_typing_builds_a_prefix_and_a_pause_starts_a_new_one
+    editor, list = editor_with_list
+
+    assert_equal 2, editor.note_header_prefix(headers, 'a')
+    assert_equal 2, editor.note_header_prefix(headers, 'p')
+    assert_equal 2, list.selected
+
+    assert_equal 2, editor.note_header_prefix(headers, :backspace)
+    assert_equal 2, list.selected
+
+    editor.instance_variable_set(:@header_prefix_at, Time.now - 2)
+    assert_equal 1, editor.note_header_prefix(headers, 'o')
+    assert_equal 1, list.selected
+  end
 end
 
 class EditorPaneRegressionTest < Minitest::Test

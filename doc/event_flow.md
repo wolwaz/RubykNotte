@@ -141,11 +141,11 @@ The first non-navigation keystroke after a clean save calls `mark_modified`. Und
 
 ## Find & Replace
 
-Ctrl+F focuses an existing dialog or creates one. Find Next/Prev wrap. Replace All gsub's the whole document, restores cursor line and yview, then full-parses.
+Ctrl+F focuses an existing dialog or creates one. If text is selected when the dialog opens, Find Next, Find Prev, Replace, and Replace All stay inside that selection. With no selection, they use the whole file. The dialog shows the current match as "n of m". Find Next starts at the beginning of that selection, then just after the current match. Find Next and Find Prev wrap inside the same range. Replace All changes only that range, restores the cursor line and yview, then full-parses.
 
 ## Header navigation
 
-Headings button builds a borderless listbox of cached headers, highlights the current section, clamps to the screen, jumps on Return/double-click, closes on Escape or outside click.
+Headings button builds a borderless listbox of cached headers, highlights the current section, clamps to the screen, jumps on Return/double-click, closes on Escape or outside click. Typing selects the first heading whose text starts with that prefix. The level indent is ignored. There is no second search field.
 
 ## Zoom / spacing / padding
 

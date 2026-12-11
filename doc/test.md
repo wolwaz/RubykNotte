@@ -28,6 +28,8 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - `persist_settings` writes current editor values and is a no-op without `@settings`
 - Replace current marks the buffer dirty; duplicate and move-line-up do too
 - Paste arms one undo group, and a second arm from the same paste does not open another
+- Find and replace stay inside the selection captured when the dialog opens, and the dialog reports "n of m"
+- A heading prefix selects the first matching heading, ignoring the level indent
 - Undo and redo set the dirty star from the last New, Open, or Save. Undo back to that text clears the recovery that belongs to the open file
 - A moved multi-line selection stays on the moved lines
 - Recovery rotation, startup restore/decline, New leaving recovery in place, summaries, save clearing the current copy, sidecar path, and the recovery lock
@@ -119,6 +121,8 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - [ ] Ctrl+F → dialog opens
 - [ ] Ctrl+F again → focuses existing dialog
 - [ ] Find Next / Prev wrap around
+- [ ] With a selection, Find and Replace All stay inside it and leave the rest of the file alone
+- [ ] The dialog shows "n of m" for the current match
 - [ ] Match Case / Regex
 - [ ] Invalid regex → error dialog
 - [ ] Replace → replaces current selection, finds next
@@ -129,6 +133,7 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - [ ] "Headings" button → popup appears below button
 - [ ] Popup stays on screen if it would overflow
 - [ ] Double-click / Return → jump
+- [ ] Typing selects the first heading with that prefix. There is no search box
 - [ ] Escape / click outside → close
 - [ ] No headers → "No Headers Found"
 - [ ] Ctrl+G → Go to Line; valid jump; 0 / too large / non-numeric error
