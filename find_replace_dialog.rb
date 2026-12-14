@@ -41,7 +41,10 @@ class FindReplaceDialog
     @find_entry = Tk::Tile::Entry.new(@dialog) { width 35 }
     @find_entry.grid(row: 0, column: 1, padx: 10, pady: 10, sticky: 'ew')
 
-    @match_count_label = Tk::Tile::Label.new(@dialog) { text "" }
+    # Tk force_encoding's the text. A frozen "" from this file raises and
+    # leaves the dialog half-built, so the buttons and Return never appear.
+    @match_count_label = Tk::Tile::Label.new(@dialog)
+    @match_count_label.text = +''
     @match_count_label.grid(row: 0, column: 2, padx: 8, pady: 10, sticky: 'w')
 
     @replace_label = Tk::Tile::Label.new(@dialog) { text "Replace:" }
@@ -139,7 +142,7 @@ class FindReplaceDialog
 
   def show_match_count(current, total)
     @match_count_text = "#{current} of #{total}"
-    @match_count_label.text = @match_count_text if @match_count_label
+    @match_count_label.text = +@match_count_text if @match_count_label
   end
 
   def match_spans(regex, region)

@@ -15,6 +15,9 @@ Find and heading jump. No new writing surface.
 - The find dialog shows which match this is, as "n of m"
 - Typing in the heading popup jumps to the first heading with that prefix. The indent is ignored. There is no second search field. A one-second pause starts a new prefix
 
+### Fixed
+- Opening Find no longer crashes on a frozen empty match-count string. The dialog finishes building, so its buttons and Enter work
+
 ### Validation
 - Regression coverage for an in-selection find and replace, the match count, and the heading prefix
 - A real Tk window is still needed to confirm the count label and the keypress jump
