@@ -656,7 +656,8 @@ class MarkdownEditor
 
     @status_left = Tk::Tile::Label.new(@status_bar) { text "Words: 0"; style 'Status.TLabel' }
     @status_heading = Tk::Tile::Label.new(@status_bar) { text String.new; style 'Status.TLabel' }
-    @status_center = Tk::Tile::Label.new(@status_bar) { text @current_filename; style 'Status.TLabel'; anchor 'center' }
+    @status_center = Tk::Tile::Label.new(@status_bar) { style 'Status.TLabel'; anchor 'center' }
+    @status_center.text = +@current_filename.to_s
     @status_right = Tk::Tile::Label.new(@status_bar) { text "Edit Mode"; style 'Status.TLabel' }
 
     @status_left.pack(side: 'left', padx: 12, pady: 4)

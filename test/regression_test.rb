@@ -516,6 +516,17 @@ class FindReplaceRegressionTest < Minitest::Test
     assert_equal '1 of 2', dialog.instance_variable_get(:@match_count_text)
   end
 
+  def test_replace_does_nothing_while_read_only
+    editor = FakeEditor.new('alpha alpha')
+    editor.define_singleton_method(:text_editable?) { false }
+    dialog = find_dialog(editor, 'alpha', 'beta')
+
+    dialog.replace_current
+    dialog.replace_all
+
+    assert_equal 'alpha alpha', editor.text.value
+  end
+
   def find_dialog(editor, pattern, replacement = '')
     dialog = FindReplaceDialog.allocate
     dialog.instance_variable_set(:@editor, editor)

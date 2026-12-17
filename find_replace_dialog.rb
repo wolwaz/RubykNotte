@@ -203,6 +203,12 @@ class FindReplaceDialog
     @text.index("1.0 + #{char_offset} chars")
   end
 
+  def editing_allowed?
+    return true unless @editor.respond_to?(:text_editable?)
+
+    @editor.text_editable?
+  end
+
   def option_on?(variable)
     %w[1 true].include?(variable.value.to_s)
   end
@@ -269,6 +275,7 @@ class FindReplaceDialog
   end
 
   def replace_current
+    return unless editing_allowed?
     pattern_text = @find_entry.value.to_s
     if pattern_text.empty?
       find(:forward)
@@ -359,6 +366,7 @@ class FindReplaceDialog
   end
 
   def replace_all
+    return unless editing_allowed?
     pattern_text = @find_entry.value
     replace_text = @replace_entry.value
     return if pattern_text.empty?
