@@ -17,6 +17,7 @@ Find and heading jump. No new writing surface.
 
 ### Fixed
 - Opening Find no longer crashes on a frozen empty match-count string. The dialog finishes building, so its buttons and Enter work
+- Match Case and Regex now change the search. The checkboxes were storing their value on the widget, not on the dialog
 
 ### Validation
 - Regression coverage for an in-selection find and replace, the match count, and the heading prefix

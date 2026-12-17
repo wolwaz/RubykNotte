@@ -11,8 +11,8 @@ class FindReplaceDialog
     @dialog.transient(@root)
     # Let content size the window; no fixed 450x200
 
-    @match_case = TkVariable.new(false)
-    @use_regex = TkVariable.new(false)
+    @match_case = TkVariable.new(0)
+    @use_regex = TkVariable.new(0)
 
     build_ui
     apply_theme_to_dialog
@@ -52,9 +52,19 @@ class FindReplaceDialog
     @replace_entry = Tk::Tile::Entry.new(@dialog) { width 35 }
     @replace_entry.grid(row: 1, column: 1, padx: 10, pady: 5, columnspan: 2, sticky: 'ew')
 
-    @match_case_cb = Tk::Tile::CheckButton.new(@dialog) { text "Match Case"; variable @match_case }
+    # The block is instance_eval'd on the checkbox, so @match_case in there
+    # would be the checkbox's variable, not this dialog's. A local is required.
+    match_case = @match_case
+    use_regex = @use_regex
+    @match_case_cb = Tk::Tile::CheckButton.new(@dialog) {
+      text "Match Case"
+      variable match_case
+    }
     @match_case_cb.grid(row: 2, column: 1, padx: 5, pady: 5, sticky: 'w')
-    @use_regex_cb = Tk::Tile::CheckButton.new(@dialog) { text "Regex"; variable @use_regex }
+    @use_regex_cb = Tk::Tile::CheckButton.new(@dialog) {
+      text "Regex"
+      variable use_regex
+    }
     @use_regex_cb.grid(row: 2, column: 2, padx: 5, pady: 5, sticky: 'w')
 
     @btn_frame = Tk::Tile::Frame.new(@dialog)
@@ -193,9 +203,17 @@ class FindReplaceDialog
     @text.index("1.0 + #{char_offset} chars")
   end
 
+  def option_on?(variable)
+    %w[1 true].include?(variable.value.to_s)
+  end
+
   def build_pattern(pattern_text)
-    flags = @match_case.value == '1' ? 0 : Regexp::IGNORECASE
-    @use_regex.value == '1' ? Regexp.new(pattern_text, flags) : Regexp.new(Regexp.escape(pattern_text), flags)
+    flags = option_on?(@match_case) ? 0 : Regexp::IGNORECASE
+    if option_on?(@use_regex)
+      Regexp.new(pattern_text, flags)
+    else
+      Regexp.new(Regexp.escape(pattern_text), flags)
+    end
   end
 
   def find(direction)
@@ -300,7 +318,7 @@ class FindReplaceDialog
   # Literal mode inserts the replacement text unchanged. Same split as replace_all.
   def replacement_for(match)
     raw = @replace_entry.value.to_s
-    return raw unless @use_regex.value == '1'
+    return raw unless option_on?(@use_regex)
 
     tail = match.string.byteslice(match.begin(0)..-1)
     updated = tail.sub(match.regexp, raw)
@@ -359,7 +377,7 @@ class FindReplaceDialog
     cursor_line = @text.index('insert').split('.')[0].to_i
     first, _last = @text.yview
 
-    new_region = if @use_regex.value == '1'
+    new_region = if option_on?(@use_regex)
                    region.gsub(regex, replace_text)
                  else
                    region.gsub(regex) { replace_text }

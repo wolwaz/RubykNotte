@@ -492,6 +492,30 @@ class FindReplaceRegressionTest < Minitest::Test
     assert_equal 'alpha KEEP Z', editor.text.value
   end
 
+  def test_match_case_skips_a_different_case
+    editor = FakeEditor.new('Alpha alpha')
+    dialog = find_dialog(editor, 'alpha')
+    dialog.instance_variable_set(:@match_case, Struct.new(:value).new('1'))
+    editor.text.mark_set('insert', '1.0')
+
+    dialog.find(:forward)
+
+    assert_equal '1.6', editor.text.index('sel.first')
+    assert_equal '1.11', editor.text.index('sel.last')
+    assert_equal '1 of 1', dialog.instance_variable_get(:@match_count_text)
+  end
+
+  def test_match_case_off_finds_either_case
+    editor = FakeEditor.new('Alpha alpha')
+    dialog = find_dialog(editor, 'alpha')
+    editor.text.mark_set('insert', '1.0')
+
+    dialog.find(:forward)
+
+    assert_equal '1.0', editor.text.index('sel.first')
+    assert_equal '1 of 2', dialog.instance_variable_get(:@match_count_text)
+  end
+
   def find_dialog(editor, pattern, replacement = '')
     dialog = FindReplaceDialog.allocate
     dialog.instance_variable_set(:@editor, editor)
