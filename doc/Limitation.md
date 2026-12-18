@@ -29,13 +29,14 @@
 ## Find & Replace
 
 - **Replace All re-parses entire document** — On very large files, this causes a visible freeze. No chunked/batched replacement.
-- **No find-in-selection** — Replace All always operates on the whole document.
+- **Find in a selection does not follow a later selection** — The range is the selection that was active when the dialog opened. The dialog is modal, so the selection cannot be changed until it closes.
+- **Match count is "n of m"** — It counts matches in that range. It does not list them.
 - **Regex uses Ruby Regexp** — Lookbehind/lookahead limitations of Ruby's regex engine apply. No PCRE-specific features.
 - **No incremental search** — Find does not update as you type; you must press Return or click "Find Next".
 
 ## Header Navigation
 
-- **Header popup is a TkListbox** — No fuzzy search, no keyboard type-ahead filtering. If you have 100 headers, you must scroll.
+- **Header popup is a TkListbox** — Typing jumps to the first heading with that prefix. There is no fuzzy search and no second search field. A pause of about a second starts a new prefix. A long list still has to be scrolled if the prefix is empty.
 - **Popup closes on any outside click** — There is no "pin" option.
 - **Header text truncated** if length exceeds 30 chars; result is 28 chars + "..." in the button label. Full text shows in the popup.
 

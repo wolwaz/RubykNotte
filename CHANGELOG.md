@@ -6,6 +6,27 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.5.2] — unreleased — `v0.5.2`
+
+Find and heading jump. No new writing surface.
+
+### Added
+- Find and replace stay inside the selection that was active when the dialog opened. With no selection, they still search the whole file
+- The find dialog shows which match this is, as "n of m"
+- Typing in the heading popup jumps to the first heading with that prefix. The indent is ignored. There is no second search field. A one-second pause starts a new prefix
+
+### Fixed
+- Opening Find no longer crashes on a frozen empty match-count string. The dialog finishes building, so its buttons and Enter work
+- Match Case and Regex now change the search. The checkboxes were storing their value on the widget, not on the dialog
+- The status bar shows the filename on startup. It was being set on the label instead of the editor
+- Replace and Replace All do nothing while the note is read-only. Find still works
+
+### Validation
+- Regression coverage for an in-selection find and replace, the match count, and the heading prefix
+- A real Tk window is still needed to confirm the count label and the keypress jump
+
+---
+
 ## [0.5.1] — unreleased — `v0.5.1`
 
 Editing reliability. No new writing features.

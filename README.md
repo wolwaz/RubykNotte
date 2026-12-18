@@ -4,7 +4,7 @@
 
 A lightweight Markdown note editor written in pure Ruby + Tk.
 
-**Current release: v0.5.1**
+**Current release: v0.5.2**
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
@@ -29,13 +29,13 @@ See [CHANGELOG.md](CHANGELOG.md) for full history.
 ruby tknote.rb
 ```
 
-## Features (v0.5.1)
+## Features (v0.5.2)
 
 ### Core
 - **Markdown highlighting** — H1–H6, bold (`**...**`), italic (`*...*`), bold+italic (`***...***`), inline code (`` `...` ``), strikethrough (`~~...~~`), blockquotes (`>`), horizontal rules (`---`, `***`, `___`)
-- **Find / Replace** — forward & backward search, replace current, replace all; optional regex and match-case
+- **Find / Replace** — forward and backward search, replace current, replace all; optional regex and match-case. A selection limits the search to that range. The dialog shows "n of m"
 - **Themes** — Sepia, Dark, and neutral Light with centralized colors and widget styling
-- **Header navigation** — popup list of H1–H6 headings; click or Enter to jump
+- **Header navigation** — popup list of H1–H6 headings; click or Enter to jump. Typing jumps to the first heading with that prefix
 - **Status bar** — word count, character count, estimated reading time, current heading, filename, Edit / Read-Only mode
 
 ### Editing

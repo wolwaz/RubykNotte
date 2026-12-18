@@ -23,6 +23,8 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 `v0.5.1` is the editing reliability slice. Paste is one undo group. Undo and redo follow the text from the last New, Open, or Save, and undo back to that text clears that file's recovery. A moved selection stays on the moved lines. A failed Open or Save names the path and leaves the document unchanged. Delete Recovery Backup refuses while this window holds the lock.
 
+`v0.5.2` is find and heading jump. Find and replace stay inside the selection when the dialog opens on one, and the dialog shows which match this is. Typing in the heading popup jumps to the first heading with that prefix.
+
 ### Already in place
 
 #### Core editor
@@ -67,9 +69,9 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 ### Still rough (known gaps)
 
-- [ ] Find in a selection, and a visible match counter. Zero-width replace and "replace only the real current match" are done
+- [x] Find in a selection, and a visible match counter (`v0.5.2`). Zero-width replace and "replace only the real current match" are done
 - [ ] Nested mixed emphasis inside other spans remains limited
-- [ ] Header popup has no type-ahead. Outside-click close is done
+- [x] Header popup type-ahead (`v0.5.2`). Outside-click close is done
 - [ ] CI never opens a real Tk window, and it still pins Ruby 4.0.5
 - [ ] Multi-tab. Needed later for companion files, together with split screen and a file tree. Not part of this release
 
@@ -109,12 +111,12 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 - [x] Triple-asterisk bold+italic highlighting (nested mixed spans still limited)
 - [x] Header popup closes on an outside click
 - [x] Formatting buttons shrink to their labels
-- [ ] Find / Replace, the rest of it
-  - [ ] Limit find and replace to the current selection
-  - [ ] Show which match this is, as "n of m"
-- [ ] Header popup type-ahead
-  - [ ] Typing jumps to the first heading with that prefix
-  - [ ] Do not add a second search field unless the prefix jump is not enough
+- [x] Find / Replace, the rest of it (`v0.5.2`)
+  - [x] Limit find and replace to the current selection
+  - [x] Show which match this is, as "n of m"
+- [x] Header popup type-ahead (`v0.5.2`)
+  - [x] Typing jumps to the first heading with that prefix
+  - [x] Do not add a second search field unless the prefix jump is not enough
 - [x] Line and block move (`v0.5.1`)
   - [x] Refuse a move that would leave the document
   - [x] Rebuild the heading cache immediately
