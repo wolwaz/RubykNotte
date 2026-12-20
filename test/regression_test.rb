@@ -584,6 +584,63 @@ class HeaderPrefixRegressionTest < Minitest::Test
     assert_equal 1, editor.note_header_prefix(headers, 'o')
     assert_equal 1, list.selected
   end
+
+  def key_event(keysym, char = nil)
+    event = Object.new
+    event.define_singleton_method(:keysym) { keysym }
+    event.define_singleton_method(:char) { char }
+    event
+  end
+
+  def accented_headers
+    [
+      { line: 1, text: 'Été' },
+      { line: 4, text: '    Ăn' },
+      { line: 9, text: 'Ơi' },
+      { line: 12, text: 'Việt' }
+    ]
+  end
+
+  def test_named_keysym_uses_the_typed_character
+    editor, list = editor_with_list
+
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('eacute', 'é'))
+    assert_equal 0, list.selected
+    assert_equal 'é', editor.instance_variable_get(:@header_prefix)
+  end
+
+  def test_named_keysym_without_a_character_still_extends_the_prefix
+    editor, list = editor_with_list
+
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('abreve', ''))
+    assert_equal 1, list.selected
+
+    editor.instance_variable_set(:@header_prefix_at, Time.now - 2)
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('Ohorn', nil))
+    assert_equal 2, list.selected
+    assert_equal 'ơ', editor.instance_variable_get(:@header_prefix)
+  end
+
+  def test_a_typed_word_can_select_a_heading
+    editor, list = editor_with_list
+
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('multi_key', 'việt'))
+    assert_equal 3, list.selected
+  end
+
+  def test_navigation_keys_do_not_join_the_prefix
+    editor, list = editor_with_list
+    editor.note_header_key(accented_headers, key_event('eacute', 'é'))
+
+    assert_nil editor.note_header_key(accented_headers, key_event('Return', "\r"))
+    assert_nil editor.note_header_key(accented_headers, key_event('Escape', "\u001b"))
+    assert_nil editor.note_header_key(accented_headers, key_event('Up', ''))
+    assert_equal 'é', editor.instance_variable_get(:@header_prefix)
+    assert_equal 0, list.selected
+
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('BackSpace', ''))
+    assert_equal '', editor.instance_variable_get(:@header_prefix)
+  end
 end
 
 class EditorPaneRegressionTest < Minitest::Test

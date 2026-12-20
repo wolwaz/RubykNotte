@@ -145,7 +145,7 @@ Ctrl+F focuses an existing dialog or creates one. If text is selected when the d
 
 ## Header navigation
 
-Headings button builds a borderless listbox of cached headers, highlights the current section, clamps to the screen, jumps on Return/double-click, closes on Escape or outside click. Typing selects the first heading whose text starts with that prefix. The level indent is ignored. There is no second search field.
+Headings button builds a borderless listbox of cached headers, highlights the current section, clamps to the screen, jumps on Return/double-click, closes on Escape or outside click. Typing selects the first heading whose text starts with that prefix. The character is the one that was typed, so a letter Tk names (`eacute`, `abreve`) still counts. The level indent is ignored. There is no second search field.
 
 ## Zoom / spacing / padding
 

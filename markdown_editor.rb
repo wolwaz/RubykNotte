@@ -840,18 +840,59 @@ class MarkdownEditor
     nil
   end
 
-  def note_header_key(headers, event)
-    key = event.respond_to?(:keysym) ? event.keysym.to_s : event.to_s
-    if key == 'BackSpace'
-      note_header_prefix(headers, :backspace)
-      'break'
-    elsif key == 'space'
-      note_header_prefix(headers, ' ')
-      'break'
-    elsif key.length == 1
-      note_header_prefix(headers, key)
-      'break'
+  # Tk names many letters (eacute, abreve, ohorn). The prefix wants the
+  # character that was typed, which is %A, not that name. A name is used
+  # only when the event has no printable character. Return, Escape, and
+  # the arrows are left alone so their own bindings still run.
+  HEADER_KEYSYM_CHARS = {
+    'agrave' => 'à', 'aacute' => 'á', 'acircumflex' => 'â', 'atilde' => 'ã',
+    'adiaeresis' => 'ä', 'aring' => 'å', 'ae' => 'æ', 'abreve' => 'ă',
+    'ccedilla' => 'ç',
+    'egrave' => 'è', 'eacute' => 'é', 'ecircumflex' => 'ê', 'ediaeresis' => 'ë',
+    'igrave' => 'ì', 'iacute' => 'í', 'icircumflex' => 'î', 'idiaeresis' => 'ï',
+    'eth' => 'ð', 'ntilde' => 'ñ', 'dstroke' => 'đ',
+    'ograve' => 'ò', 'oacute' => 'ó', 'ocircumflex' => 'ô', 'otilde' => 'õ',
+    'odiaeresis' => 'ö', 'oslash' => 'ø', 'ohorn' => 'ơ',
+    'ugrave' => 'ù', 'uacute' => 'ú', 'ucircumflex' => 'û', 'udiaeresis' => 'ü',
+    'uhorn' => 'ư',
+    'yacute' => 'ý', 'thorn' => 'þ', 'ydiaeresis' => 'ÿ', 'ssharp' => 'ß'
+  }.freeze
+
+  def header_printable(value)
+    return nil unless value.is_a?(String)
+
+    text = value.dup
+    text.force_encoding(Encoding::UTF_8)
+    return nil unless text.valid_encoding?
+    return nil if text.empty? || text.length > 16
+
+    text.each_char do |ch|
+      ord = ch.ord
+      return nil if ord < 32 || ord == 127
     end
+    text
+  end
+
+  def header_key_text(event)
+    keysym = event.respond_to?(:keysym) ? event.keysym.to_s : ''
+    return :backspace if keysym == 'BackSpace'
+
+    typed = header_printable(event.char) if event.respond_to?(:char)
+    return typed if typed
+    return ' ' if keysym == 'space'
+
+    folded = keysym.downcase
+    return folded if folded.length == 1 && header_printable(folded)
+
+    HEADER_KEYSYM_CHARS[folded]
+  end
+
+  def note_header_key(headers, event)
+    char = header_key_text(event)
+    return nil if char.nil?
+
+    note_header_prefix(headers, char)
+    'break'
   end
 
   def note_header_prefix(headers, key)

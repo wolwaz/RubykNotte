@@ -30,6 +30,7 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - Paste arms one undo group, and a second arm from the same paste does not open another
 - Find and replace stay inside the selection captured when the dialog opens, and the dialog reports "n of m"
 - A heading prefix selects the first matching heading, ignoring the level indent
+- A heading prefix uses the typed character. A named keysym such as `abreve` still counts, and Return does not
 - Undo and redo set the dirty star from the last New, Open, or Save. Undo back to that text clears the recovery that belongs to the open file
 - A moved multi-line selection stays on the moved lines
 - Recovery rotation, startup restore/decline, New leaving recovery in place, summaries, save clearing the current copy, sidecar path, and the recovery lock
@@ -134,6 +135,7 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - [ ] Popup stays on screen if it would overflow
 - [ ] Double-click / Return → jump
 - [ ] Typing selects the first heading with that prefix. There is no search box
+- [ ] Typing ế or ă selects the heading that starts with that letter
 - [ ] Escape / click outside → close
 - [ ] No headers → "No Headers Found"
 - [ ] Ctrl+G → Go to Line; valid jump; 0 / too large / non-numeric error
