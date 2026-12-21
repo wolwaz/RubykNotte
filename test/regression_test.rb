@@ -584,6 +584,129 @@ class HeaderPrefixRegressionTest < Minitest::Test
     assert_equal 1, editor.note_header_prefix(headers, 'o')
     assert_equal 1, list.selected
   end
+
+  def key_event(keysym, char = nil)
+    event = Object.new
+    event.define_singleton_method(:keysym) { keysym }
+    event.define_singleton_method(:char) { char }
+    event
+  end
+
+  def accented_headers
+    [
+      { line: 1, text: 'Été' },
+      { line: 4, text: '    Ăn' },
+      { line: 9, text: 'Ơi' },
+      { line: 12, text: 'Việt' }
+    ]
+  end
+
+  def test_named_keysym_uses_the_typed_character
+    editor, list = editor_with_list
+
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('eacute', 'é'))
+    assert_equal 0, list.selected
+    assert_equal 'é', editor.instance_variable_get(:@header_prefix)
+  end
+
+  def test_named_keysym_without_a_character_still_extends_the_prefix
+    editor, list = editor_with_list
+
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('abreve', ''))
+    assert_equal 1, list.selected
+
+    editor.instance_variable_set(:@header_prefix_at, Time.now - 2)
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('Ohorn', nil))
+    assert_equal 2, list.selected
+    assert_equal 'ơ', editor.instance_variable_get(:@header_prefix)
+  end
+
+  def test_a_typed_word_can_select_a_heading
+    editor, list = editor_with_list
+
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('multi_key', 'việt'))
+    assert_equal 3, list.selected
+  end
+
+  def test_navigation_keys_do_not_join_the_prefix
+    editor, list = editor_with_list
+    editor.note_header_key(accented_headers, key_event('eacute', 'é'))
+
+    assert_nil editor.note_header_key(accented_headers, key_event('Return', "\r"))
+    assert_nil editor.note_header_key(accented_headers, key_event('Escape', "\u001b"))
+    assert_nil editor.note_header_key(accented_headers, key_event('Up', ''))
+    assert_equal 'é', editor.instance_variable_get(:@header_prefix)
+    assert_equal 0, list.selected
+
+    assert_equal 'break', editor.note_header_key(accented_headers, key_event('BackSpace', ''))
+    assert_equal '', editor.instance_variable_get(:@header_prefix)
+  end
+
+  def test_compound_vietnamese_keysym_with_no_character
+    headers = [
+      { line: 1, text: 'Ếch' },
+      { line: 4, text: '    Ắt' },
+      { line: 8, text: 'Ợ' }
+    ]
+    editor, list = editor_with_list
+
+    assert_equal 'break', editor.note_header_key(headers, key_event('ecircumflexacute', ''))
+    assert_equal 0, list.selected
+    assert_equal 'ế', editor.instance_variable_get(:@header_prefix)
+
+    editor.instance_variable_set(:@header_prefix_at, Time.now - 2)
+    assert_equal 'break', editor.note_header_key(headers, key_event('Abreveacute', nil))
+    assert_equal 1, list.selected
+    assert_equal 'ắ', editor.instance_variable_get(:@header_prefix)
+
+    editor.instance_variable_set(:@header_prefix_at, Time.now - 2)
+    assert_equal 'break', editor.note_header_key(headers, key_event('ohornbelowdot', ''))
+    assert_equal 2, list.selected
+    assert_equal 'ợ', editor.instance_variable_get(:@header_prefix)
+  end
+
+  def test_keysym_names_cover_vietnamese_letters
+    editor = MarkdownEditor.allocate
+    expected = {
+      'abreve' => 'ă', 'acircumflex' => 'â', 'ecircumflex' => 'ê',
+      'ocircumflex' => 'ô', 'ohorn' => 'ơ', 'uhorn' => 'ư', 'dstroke' => 'đ',
+      'agrave' => 'à', 'aacute' => 'á', 'atilde' => 'ã', 'adiaeresis' => 'ä',
+      'aring' => 'å', 'ae' => 'æ', 'ccedilla' => 'ç',
+      'egrave' => 'è', 'eacute' => 'é', 'ediaeresis' => 'ë',
+      'igrave' => 'ì', 'iacute' => 'í', 'icircumflex' => 'î', 'idiaeresis' => 'ï',
+      'ntilde' => 'ñ', 'oslash' => 'ø', 'eth' => 'ð', 'thorn' => 'þ',
+      'ograve' => 'ò', 'oacute' => 'ó', 'otilde' => 'õ', 'odiaeresis' => 'ö',
+      'ugrave' => 'ù', 'uacute' => 'ú', 'ucircumflex' => 'û', 'udiaeresis' => 'ü',
+      'yacute' => 'ý', 'ssharp' => 'ß', 'ydiaeresis' => 'ÿ',
+      'abelowdot' => 'ạ', 'ahook' => 'ả',
+      'acircumflexacute' => 'ấ', 'acircumflexgrave' => 'ầ',
+      'acircumflexhook' => 'ẩ', 'acircumflextilde' => 'ẫ',
+      'acircumflexbelowdot' => 'ậ',
+      'abreveacute' => 'ắ', 'abrevegrave' => 'ằ', 'abrevehook' => 'ẳ',
+      'abrevetilde' => 'ẵ', 'abrevebelowdot' => 'ặ',
+      'ebelowdot' => 'ẹ', 'ehook' => 'ẻ', 'etilde' => 'ẽ',
+      'ecircumflexacute' => 'ế', 'ecircumflexgrave' => 'ề',
+      'ecircumflexhook' => 'ể', 'ecircumflextilde' => 'ễ',
+      'ecircumflexbelowdot' => 'ệ',
+      'ihook' => 'ỉ', 'ibelowdot' => 'ị',
+      'obelowdot' => 'ọ', 'ohook' => 'ỏ',
+      'ocircumflexacute' => 'ố', 'ocircumflexgrave' => 'ồ',
+      'ocircumflexhook' => 'ổ', 'ocircumflextilde' => 'ỗ',
+      'ocircumflexbelowdot' => 'ộ',
+      'ohornacute' => 'ớ', 'ohorngrave' => 'ờ', 'ohornhook' => 'ở',
+      'ohorntilde' => 'ỡ', 'ohornbelowdot' => 'ợ',
+      'ubelowdot' => 'ụ', 'uhook' => 'ủ',
+      'uhornacute' => 'ứ', 'uhorngrave' => 'ừ', 'uhornhook' => 'ử',
+      'uhorntilde' => 'ữ', 'uhornbelowdot' => 'ự',
+      'ybelowdot' => 'ỵ', 'yhook' => 'ỷ', 'ytilde' => 'ỹ', 'ygrave' => 'ỳ'
+    }
+
+    expected.each do |name, char|
+      assert_equal char, editor.header_keysym_char(name), name
+    end
+    assert_nil editor.header_keysym_char('dead_acute')
+    assert_nil editor.header_keysym_char('Shift_L')
+  end
 end
 
 class EditorPaneRegressionTest < Minitest::Test

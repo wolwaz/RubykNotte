@@ -36,7 +36,7 @@
 
 ## Header Navigation
 
-- **Header popup is a TkListbox** — Typing jumps to the first heading with that prefix. There is no fuzzy search and no second search field. A pause of about a second starts a new prefix. A long list still has to be scrolled if the prefix is empty.
+- **Header popup is a TkListbox** — Typing jumps to the first heading with that prefix, using the typed character rather than the Tk keysym name, including a compound name such as `ecircumflexacute`. There is no fuzzy search and no second search field. A pause of about a second starts a new prefix. A long list still has to be scrolled if the prefix is empty. A real window has not confirmed every input method.
 - **Popup closes on any outside click** — There is no "pin" option.
 - **Header text truncated** if length exceeds 30 chars; result is 28 chars + "..." in the button label. Full text shows in the popup.
 

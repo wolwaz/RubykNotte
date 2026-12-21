@@ -10,8 +10,11 @@ Direction for RubykNotte: a fast, lightweight, **writer-focused** Markdown edito
 4. **No Electron, no bundled AI** — pure Ruby + system Tk; keep the dependency surface tiny.
 5. **Improve, don’t rewrite** — prefer small, reversible changes over tearing out a working editor core.
 6. **Modular and customizable over time** — build toward configurable components without prematurely turning RubykNotte into a framework.
+7. **Calm on screen** — the window stays comfortable. Quiet colors, familiar controls, and enough room to read. Decoration that does not help writing does not stay.
+8. **Reliable, and easy to move through** — an edit is not lost, a command does what its name says, and the way to a heading or a place in the file stays obvious. A feature earns its place only if it helps writing, planning, or finding something.
+9. **The person writing comes first** — responsiveness, safety, a calm screen, and useful features all serve that. When they pull apart, keep the writing experience. A change that makes the editor harder to trust, harder to learn, or harder to navigate does not ship.
 
-Features are added only when they help writing, planning, editing, safety, navigation, or organization **without** undermining responsiveness.
+Features are added only when they help writing, planning, editing, safety, navigation, or organization **without** undermining responsiveness or making the screen noisier.
 
 ---
 
@@ -24,6 +27,8 @@ Features are added only when they help writing, planning, editing, safety, navig
 `v0.5.1` is the editing reliability slice. Paste is one undo group. Undo and redo follow the text from the last New, Open, or Save, and undo back to that text clears that file's recovery. A moved selection stays on the moved lines. A failed Open or Save names the path and leaves the document unchanged. Delete Recovery Backup refuses while this window holds the lock.
 
 `v0.5.2` is find and heading jump. Find and replace stay inside the selection when the dialog opens on one, and the dialog shows which match this is. Typing in the heading popup jumps to the first heading with that prefix.
+
+`v0.5.3` keeps that jump for letters Tk names instead of printing (`eacute`, `abreve`, `ohorn`, `ecircumflexacute`, and the rest). The prefix uses the typed character. Return, Escape, and the arrow keys stay on their own bindings.
 
 ### Already in place
 
@@ -71,7 +76,7 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 - [x] Find in a selection, and a visible match counter (`v0.5.2`). Zero-width replace and "replace only the real current match" are done
 - [ ] Nested mixed emphasis inside other spans remains limited
-- [x] Header popup type-ahead (`v0.5.2`). Outside-click close is done
+- [x] Header popup type-ahead (`v0.5.2`). A named letter still extends the prefix (`v0.5.3`). Outside-click close is done
 - [ ] CI never opens a real Tk window, and it still pins Ruby 4.0.5
 - [ ] Multi-tab. Needed later for companion files, together with split screen and a file tree. Not part of this release
 
@@ -117,6 +122,7 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 - [x] Header popup type-ahead (`v0.5.2`)
   - [x] Typing jumps to the first heading with that prefix
   - [x] Do not add a second search field unless the prefix jump is not enough
+  - [x] A letter Tk names (`eacute`, `abreve`, `ohorn`, `ecircumflexacute`) still extends the prefix (`v0.5.3`)
 - [x] Line and block move (`v0.5.1`)
   - [x] Refuse a move that would leave the document
   - [x] Rebuild the heading cache immediately
