@@ -28,7 +28,7 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 `v0.5.2` is find and heading jump. Find and replace stay inside the selection when the dialog opens on one, and the dialog shows which match this is. Typing in the heading popup jumps to the first heading with that prefix.
 
-`v0.5.3` keeps that jump for letters Tk names instead of printing (`eacute`, `abreve`, `ohorn`, and the rest). The prefix uses the typed character. Return, Escape, and the arrow keys stay on their own bindings.
+`v0.5.3` keeps that jump for letters Tk names instead of printing (`eacute`, `abreve`, `ohorn`, `ecircumflexacute`, and the rest). The prefix uses the typed character. Return, Escape, and the arrow keys stay on their own bindings.
 
 ### Already in place
 
@@ -122,7 +122,7 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 - [x] Header popup type-ahead (`v0.5.2`)
   - [x] Typing jumps to the first heading with that prefix
   - [x] Do not add a second search field unless the prefix jump is not enough
-  - [x] A letter Tk names (`eacute`, `abreve`, `ohorn`) still extends the prefix (`v0.5.3`)
+  - [x] A letter Tk names (`eacute`, `abreve`, `ohorn`, `ecircumflexacute`) still extends the prefix (`v0.5.3`)
 - [x] Line and block move (`v0.5.1`)
   - [x] Refuse a move that would leave the document
   - [x] Rebuild the heading cache immediately

@@ -11,14 +11,14 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Heading type-ahead follows the character that was typed.
 
 ### Fixed
-- Typing in the heading popup uses the printable character, not the Tk keysym name. A heading that starts with `ế`, `ă`, `ơ`, or another letter Tk calls `eacute` or `abreve` can be reached by its prefix
+- Typing in the heading popup uses the printable character, not the Tk keysym name. A heading that starts with `ế`, `ă`, `ơ`, or another letter Tk calls `ecircumflexacute`, `abreve`, or `ohorn` can be reached by its prefix. A tone on the name still counts when the event has no character
 - Return, Escape, and the arrow keys are not typed into the prefix. They keep their own jobs
 
 ### Changed
 - The roadmap now says the screen stays calm, the editor stays reliable and easy to move through, and the person writing comes first
 
 ### Validation
-- Regression coverage for a named keysym that also has a character, a named keysym with no character, and a key that must not join the prefix
+- Regression coverage for a named keysym that also has a character, a compound name such as `ecircumflexacute` with no character, and a key that must not join the prefix
 - A real Tk window is still needed to confirm a Vietnamese heading prefix
 
 ---

@@ -30,7 +30,7 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - Paste arms one undo group, and a second arm from the same paste does not open another
 - Find and replace stay inside the selection captured when the dialog opens, and the dialog reports "n of m"
 - A heading prefix selects the first matching heading, ignoring the level indent
-- A heading prefix uses the typed character. A named keysym such as `abreve` still counts, and Return does not
+- A heading prefix uses the typed character. A named keysym such as `abreve` or `ecircumflexacute` still counts, and Return does not
 - Undo and redo set the dirty star from the last New, Open, or Save. Undo back to that text clears the recovery that belongs to the open file
 - A moved multi-line selection stays on the moved lines
 - Recovery rotation, startup restore/decline, New leaving recovery in place, summaries, save clearing the current copy, sidecar path, and the recovery lock

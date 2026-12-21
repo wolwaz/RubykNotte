@@ -840,23 +840,48 @@ class MarkdownEditor
     nil
   end
 
-  # Tk names many letters (eacute, abreve, ohorn). The prefix wants the
-  # character that was typed, which is %A, not that name. A name is used
-  # only when the event has no printable character. Return, Escape, and
-  # the arrows are left alone so their own bindings still run.
-  HEADER_KEYSYM_CHARS = {
-    'agrave' => 'à', 'aacute' => 'á', 'acircumflex' => 'â', 'atilde' => 'ã',
-    'adiaeresis' => 'ä', 'aring' => 'å', 'ae' => 'æ', 'abreve' => 'ă',
-    'ccedilla' => 'ç',
-    'egrave' => 'è', 'eacute' => 'é', 'ecircumflex' => 'ê', 'ediaeresis' => 'ë',
-    'igrave' => 'ì', 'iacute' => 'í', 'icircumflex' => 'î', 'idiaeresis' => 'ï',
-    'eth' => 'ð', 'ntilde' => 'ñ', 'dstroke' => 'đ',
-    'ograve' => 'ò', 'oacute' => 'ó', 'ocircumflex' => 'ô', 'otilde' => 'õ',
-    'odiaeresis' => 'ö', 'oslash' => 'ø', 'ohorn' => 'ơ',
-    'ugrave' => 'ù', 'uacute' => 'ú', 'ucircumflex' => 'û', 'udiaeresis' => 'ü',
-    'uhorn' => 'ư',
-    'yacute' => 'ý', 'thorn' => 'þ', 'ydiaeresis' => 'ÿ', 'ssharp' => 'ß'
+  # Tk names many letters (eacute, abreve, ecircumflexacute). The prefix
+  # wants the character that was typed, which is %A, not that name. A name
+  # is used only when the event has no printable character. A tone is the
+  # tail of the name, so ecircumflexacute is ê plus an acute. Return,
+  # Escape, and the arrows are left alone so their own bindings still run.
+  HEADER_KEYSYM_SUFFIXES = [
+    ['belowdot', "\u0323"],
+    ['circumflex', "\u0302"],
+    ['diaeresis', "\u0308"],
+    ['cedilla', "\u0327"],
+    ['acute', "\u0301"],
+    ['grave', "\u0300"],
+    ['tilde', "\u0303"],
+    ['breve', "\u0306"],
+    ['hook', "\u0309"],
+    ['horn', "\u031b"],
+    ['ring', "\u030a"]
+  ].freeze
+
+  HEADER_KEYSYM_LETTERS = {
+    'a' => 'a', 'c' => 'c', 'd' => 'd', 'e' => 'e', 'i' => 'i',
+    'n' => 'n', 'o' => 'o', 'u' => 'u', 'y' => 'y',
+    'ae' => 'æ', 'dstroke' => 'đ', 'eth' => 'ð', 'oslash' => 'ø',
+    'ssharp' => 'ß', 'thorn' => 'þ'
   }.freeze
+
+  def header_keysym_char(name)
+    folded = name.to_s.downcase
+    return nil if folded.empty?
+
+    HEADER_KEYSYM_SUFFIXES.each do |suffix, mark|
+      next unless folded.end_with?(suffix) && folded.length > suffix.length
+
+      base = header_keysym_char(folded[0...-suffix.length])
+      next unless base&.length == 1
+
+      composed = (base + mark).unicode_normalize(:nfc)
+      return composed if composed.length == 1 && header_printable(composed)
+    end
+
+    header_printable(HEADER_KEYSYM_LETTERS[folded])
+  end
 
   def header_printable(value)
     return nil unless value.is_a?(String)
@@ -884,7 +909,7 @@ class MarkdownEditor
     folded = keysym.downcase
     return folded if folded.length == 1 && header_printable(folded)
 
-    HEADER_KEYSYM_CHARS[folded]
+    header_keysym_char(folded)
   end
 
   def note_header_key(headers, event)

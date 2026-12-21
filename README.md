@@ -37,7 +37,7 @@ ruby tknote.rb
 - **Markdown highlighting** — H1–H6, bold (`**...**`), italic (`*...*`), bold+italic (`***...***`), inline code (`` `...` ``), strikethrough (`~~...~~`), blockquotes (`>`), horizontal rules (`---`, `***`, `___`)
 - **Find / Replace** — forward and backward search, replace current, replace all; optional regex and match-case. A selection limits the search to that range. The dialog shows "n of m"
 - **Themes** — Sepia, Dark, and neutral Light with centralized colors and widget styling
-- **Header navigation** — popup list of H1–H6 headings; click or Enter to jump. Typing jumps to the first heading with that prefix, including a letter Tk names instead of printing
+- **Header navigation** — popup list of H1–H6 headings; click or Enter to jump. Typing jumps to the first heading with that prefix, including a letter Tk names instead of printing (`ecircumflexacute` as well as `abreve`)
 - **Status bar** — word count, character count, estimated reading time, current heading, filename, Edit / Read-Only mode
 
 ### Editing
@@ -87,7 +87,7 @@ ruby tknote.rb
 ## Known issues
 
 - Paste as one undo step is covered by the headless suite. A real Tk window has not confirmed one Ctrl+Z yet
-- A heading prefix for `ế` or `ă` is covered without a window. A real Tk window has not confirmed the input method yet
+- A heading prefix for `ế` (`ecircumflexacute`) or `ă` is covered without a window. A real Tk window has not confirmed the input method yet
 - Nested mixed emphasis inside other spans is still limited by the line-based parser
 - Full GUI behavior still needs manual testing beyond CI
 
