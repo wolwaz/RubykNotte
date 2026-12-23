@@ -45,7 +45,7 @@ Highlighter tags are reconfigured in place (no full re-parse required for color 
 
 Zoom, spacing, and padding reconfigure the widget:
 
-- `font` → `[Noto Sans, @base_font_size]`
+- `font` → `[@font_family, @base_font_size]`, Noto Sans when the family is blank
 - `spacing1`, `spacing2`, `spacing3` → `@line_spacing`
 - `padx` → `@text_padding_x` (min 2)
 - `pady` → `@text_padding_y` (min 2)

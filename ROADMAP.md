@@ -18,7 +18,9 @@ Features are added only when they help writing, planning, editing, safety, navig
 
 ---
 
-## Current release: v0.5
+## Current release: v0.6
+
+`v0.6` is the settings page. View → Settings opens one window, not a document tab. It edits the existing settings file: theme, font size, font family, line spacing, and padding. Noto Sans stays the default. A typed number outside the range is clamped. The change applies immediately and is saved. Increase and Decrease for spacing and padding are gone. Zoom stays.
 
 `main` has the v0.5.0 UI pass: menu and toolbar are distinct, the current heading lives in the status bar, a neutral Light theme is available, custom dialogs follow the theme, and the fake single tab is gone. The window title is `filename — RubykNotte`.
 
@@ -162,20 +164,20 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 
 ## Next — writing comfort
 
-Only after near-term stability is in good shape. Preferences from this list are edited on the settings page once that page exists. They do not each get their own dialog.
+`v0.6` adds the settings page. Preferences from this list are edited there. They do not each get their own dialog. The items still open below wait for a later release.
 
 - [x] Runtime font size (zoom) and line spacing
-- [ ] Editor font family (required)
-  - [ ] Required customization, not an optional extra. Noto Sans stays the default
-  - [ ] Chosen on the settings page and saved in the existing settings file
-  - [ ] Apply it to the text widget without reloading the document
-  - [ ] Body text uses this family. A format style may override one format later
-- [ ] Line spacing and padding as numbers
-  - [ ] The values already persist. The View menu still changes them with Increase and Decrease
-  - [ ] On the settings page, separate numbers for line spacing, horizontal padding, and vertical padding
-  - [ ] A typed value outside the current range is clamped: spacing 0–40, padding 2–100
-  - [ ] Remove View → Increase Line Spacing, Decrease Line Spacing, Increase Text Padding, and Decrease Text Padding once the numbers exist
-  - [ ] Zoom in, zoom out, and reset zoom stay. Those change font size, not spacing
+- [x] Editor font family (required) (`v0.6`)
+  - [x] Required customization, not an optional extra. Noto Sans stays the default
+  - [x] Chosen on the settings page and saved in the existing settings file
+  - [x] Apply it to the text widget without reloading the document
+  - [x] Body text uses this family. A format style may override one format later
+- [x] Line spacing and padding as numbers (`v0.6`)
+  - [x] The values already persist. View no longer changes them with Increase and Decrease
+  - [x] On the settings page, separate numbers for line spacing, horizontal padding, and vertical padding
+  - [x] A typed value outside the current range is clamped: spacing 0–40, padding 2–100
+  - [x] View → Increase Line Spacing, Decrease Line Spacing, Increase Text Padding, and Decrease Text Padding are gone
+  - [x] Zoom in, zoom out, and reset zoom stay. Those change font size, not spacing
 - [x] Adjustable editor padding
 - [ ] Per-format Markdown styles
   - [ ] The highlight styles are fixed today: one size and color per heading, plus bold, italic, code, quote, strike, and the horizontal rule
@@ -203,6 +205,22 @@ Only after near-term stability is in good shape. Preferences from this list are 
 - [ ] Stronger current-line / selection visibility
   - [ ] A quiet current-line background that still works in all three themes
   - [ ] Do not restyle the selection away from the theme's selection color
+
+---
+
+## Later — color palette and another try at the GUI
+
+Not part of `v0.6`. The settings page is the place these will be edited. Neither one adds a panel, a tab, or a second editor.
+
+- [ ] Color palette
+  - [ ] Sepia, Dark, and Light stay. A palette is the colors inside the window, not a fourth theme name and not a per-format style
+  - [ ] Edited on the settings page, under Appearance
+  - [ ] Text stays easy to read. A color that is only decoration does not stay
+  - [ ] The file stays plain Markdown
+- [ ] Another try at the GUI
+  - [ ] Look again at the menu bar, toolbar, and status bar as one window
+  - [ ] Keep familiar controls. Do not add decoration that does not help writing
+  - [ ] Start only after the settings page has been used
 
 ---
 
@@ -320,15 +338,15 @@ The settings file already exists. What is missing is one place to edit it. Later
 
 - [x] Local settings file for theme, font size, line spacing, and padding (`v0.4.1`)
 - [ ] Settings page
-  - [ ] One window, opened from the menu. Not a document tab, and not a plugin panel
-  - [ ] It reads and writes the existing settings file. No second store
-  - [ ] First contents are the settings that already persist: theme, font size, line spacing, and padding. Spacing and padding are typed numbers, not Increase or Decrease. A change applies immediately and is saved
-  - [ ] Later controls are grouped in sections (Appearance, Editor, Safety) instead of a new window per setting
-  - [ ] A missing or corrupt settings file still starts the editor on defaults. The page is not required for startup
-  - [ ] File-specific state stays off this page. Bookmarks and a per-note position stay with the file or a sidecar
+  - [x] One window, opened from the menu. Not a document tab, and not a plugin panel (`v0.6`)
+  - [x] It reads and writes the existing settings file. No second store (`v0.6`)
+  - [x] First contents are the settings that already persist: theme, font size, line spacing, and padding. Spacing and padding are typed numbers, not Increase or Decrease. A change applies immediately and is saved (`v0.6`)
+  - [ ] Later controls are grouped in sections (Appearance, Editor, Safety) instead of a new window per setting. Appearance is the only section so far (`v0.6`)
+  - [x] A missing or corrupt settings file still starts the editor on defaults. The page is not required for startup
+  - [x] File-specific state stays off this page. Bookmarks and a per-note position stay with the file or a sidecar
 - [ ] Extend that same file, and edit the new values from the settings page
   - [ ] Recovery on/off and confirmation toggles, under Safety
-  - [ ] Font family, under Appearance. Required. Noto Sans stays the default
+  - [x] Font family, under Appearance. Required. Noto Sans stays the default (`v0.6`)
   - [ ] Per-format style overrides, under Appearance, when that editor exists. No override means the theme style
   - [ ] Wrap and reading-width preset when those exist, under Editor
   - [ ] The snapshot change threshold, but only when history is built. Do not add the control ahead of snapshots

@@ -33,6 +33,7 @@ require 'theme'
 require 'user_settings'
 require 'markdown_highlighter'
 require 'find_replace_dialog'
+require 'settings_dialog'
 require 'editor_pane'
 require 'markdown_editor'
 
@@ -1442,6 +1443,7 @@ class UserSettingsRegressionTest < Minitest::Test
       settings = UserSettings.new(File.join(dir, 'settings.json'))
 
       assert_equal :sepia, settings[:theme]
+      assert_equal 'Noto Sans', settings[:font_family]
       assert_equal 12, settings[:font_size]
       assert_equal 4, settings[:line_spacing]
       assert_equal 25, settings[:text_padding_x]
@@ -1455,6 +1457,7 @@ class UserSettingsRegressionTest < Minitest::Test
       settings = UserSettings.new(path)
       settings.replace(
         theme: :dark,
+        font_family: 'Liberation Serif',
         font_size: 16,
         line_spacing: 8,
         text_padding_x: 30,
@@ -1465,6 +1468,7 @@ class UserSettingsRegressionTest < Minitest::Test
 
       loaded = UserSettings.new(path)
       assert_equal :dark, loaded[:theme]
+      assert_equal 'Liberation Serif', loaded[:font_family]
       assert_equal 16, loaded[:font_size]
       assert_equal 8, loaded[:line_spacing]
       assert_equal 30, loaded[:text_padding_x]
@@ -1521,6 +1525,19 @@ class UserSettingsRegressionTest < Minitest::Test
       assert_equal 20, settings[:text_padding_y]
     end
   end
+
+  def test_blank_font_family_stays_noto_sans
+    Dir.mktmpdir('rubyknotte-settings') do |dir|
+      path = File.join(dir, 'settings.json')
+      File.write(path, '{"font_family":"  "}')
+
+      settings = UserSettings.new(path)
+
+      assert_equal 'Noto Sans', settings[:font_family]
+      settings.replace(font_family: "Bad\nName")
+      assert_equal 'Noto Sans', settings[:font_family]
+    end
+  end
 end
 
 class PersistSettingsRegressionTest < Minitest::Test
@@ -1567,6 +1584,41 @@ class PersistSettingsRegressionTest < Minitest::Test
     assert_equal 40, editor.instance_variable_get(:@line_spacing)
     assert_equal 100, editor.instance_variable_get(:@text_padding_x)
     assert_equal 100, editor.instance_variable_get(:@text_padding_y)
+  end
+
+  def test_apply_appearance_uses_the_typed_values_without_a_reload
+    editor = MarkdownEditor.allocate
+    editor.instance_variable_set(:@settings, nil)
+    editor.instance_variable_set(:@current_theme, :sepia)
+    editor.instance_variable_set(:@font_family, 'Noto Sans')
+    editor.instance_variable_set(:@base_font_size, 12)
+    editor.instance_variable_set(:@line_spacing, 4)
+    editor.instance_variable_set(:@text_padding_x, 25)
+    editor.instance_variable_set(:@text_padding_y, 20)
+    applied = []
+    editor.define_singleton_method(:apply_font_settings) { applied << :font }
+    editor.define_singleton_method(:apply_theme) { applied << :theme }
+    editor.define_singleton_method(:persist_settings) { true }
+
+    values = editor.apply_appearance(
+      font_family: 'Georgia',
+      font_size: 99,
+      line_spacing: -4,
+      text_padding_x: 1,
+      text_padding_y: 500
+    )
+
+    assert_equal 'Georgia', values[:font_family]
+    assert_equal 24, editor.instance_variable_get(:@base_font_size)
+    assert_equal 0, editor.instance_variable_get(:@line_spacing)
+    assert_equal 2, editor.instance_variable_get(:@text_padding_x)
+    assert_equal 100, editor.instance_variable_get(:@text_padding_y)
+    assert_equal [:font], applied
+
+    editor.apply_appearance(font_family: '   ', theme: :dark)
+    assert_equal 'Noto Sans', editor.instance_variable_get(:@font_family)
+    assert_equal :dark, editor.instance_variable_get(:@current_theme)
+    assert_equal [:font, :theme, :font], applied
   end
 end
 

@@ -152,10 +152,10 @@ Headings button builds a borderless listbox of cached headers, highlights the cu
 - Ctrl++ / Ctrl+= → font size up (max 24)
 - Ctrl+- → font size down (min 8)
 - Ctrl+0 → 12
-- View → Increase/Decrease Line Spacing (min 0)
-- View → Increase/Decrease Text Padding (min 2)
+- View → Settings → typed line spacing (0–40), horizontal padding, and vertical padding (2–100)
+- The same window sets the font family. Noto Sans is the default. The note is not reloaded
 
-Each path calls `apply_font_settings` (widget font, spacing1/2/3, padx/pady, highlighter fonts).
+Each path calls `apply_font_settings` (widget font, spacing1/2/3, padx/pady, highlighter fonts). A value outside the range is clamped, then saved.
 
 ## Theme switch
 

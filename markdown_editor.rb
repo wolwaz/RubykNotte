@@ -21,6 +21,7 @@ class MarkdownEditor
 
     @settings = UserSettings.new
     @base_font_size = @settings[:font_size]
+    @font_family = @settings[:font_family]
     @line_spacing = @settings[:line_spacing]
     @text_padding_x = @settings[:text_padding_x]
     @text_padding_y = @settings[:text_padding_y]
@@ -44,6 +45,7 @@ class MarkdownEditor
 
     @find_dialog = nil
     @goto_dialog = nil
+    @settings_dialog = nil
     @header_popup = nil
     @header_popup_scroll = nil
     
@@ -498,24 +500,10 @@ class MarkdownEditor
     
     @view_menu.add('separator')
 
-    inc_spacing_proc = proc { change_spacing(2) }
-    @callback_refs << inc_spacing_proc
-    @view_menu.add('command', label: 'Increase Line Spacing', command: inc_spacing_proc)
+    settings_proc = proc { open_settings_dialog }
+    @callback_refs << settings_proc
+    @view_menu.add('command', label: 'Settings...', command: settings_proc)
 
-    dec_spacing_proc = proc { change_spacing(-2) }
-    @callback_refs << dec_spacing_proc
-    @view_menu.add('command', label: 'Decrease Line Spacing', command: dec_spacing_proc)
-
-    @view_menu.add('separator')
-
-    inc_padding_proc = proc { change_text_padding(2) }
-    @callback_refs << inc_padding_proc
-    @view_menu.add('command', label: 'Increase Text Padding', command: inc_padding_proc)
-
-    dec_padding_proc = proc { change_text_padding(-2) }
-    @callback_refs << dec_padding_proc
-    @view_menu.add('command', label: 'Decrease Text Padding', command: dec_padding_proc)
-    
     @view_menu.add('separator')
 
     goto_line_dialog_proc = proc { goto_line_dialog }
@@ -1483,13 +1471,14 @@ class MarkdownEditor
   end
 
   def apply_font_settings
-    f = Theme::FONTS[:editor]
+    family = @font_family.to_s
+    family = Theme::FONTS[:editor][0] if family.empty?
     @editor.text.configure(
-      font: [f[0], @base_font_size],
+      font: [family, @base_font_size],
       spacing1: @line_spacing, spacing2: @line_spacing, spacing3: @line_spacing,
       padx: @text_padding_x, pady: @text_padding_y
     )
-    @editor.highlighter.apply_font_settings(@base_font_size)
+    @editor.highlighter.apply_font_settings(@base_font_size, family)
   end
 
   def update_current_header
@@ -1507,6 +1496,72 @@ class MarkdownEditor
     @header_btn.text = "Headings" if @header_btn
   end
 
+  def appearance
+    {
+      theme: @current_theme,
+      font_family: @font_family,
+      font_size: @base_font_size,
+      line_spacing: @line_spacing,
+      text_padding_x: @text_padding_x,
+      text_padding_y: @text_padding_y
+    }
+  end
+
+  def font_family
+    @font_family
+  end
+
+  def normalize_appearance(changes)
+    current = {
+      theme: @current_theme || UserSettings::DEFAULTS[:theme],
+      font_family: @font_family || UserSettings::DEFAULTS[:font_family],
+      font_size: @base_font_size || UserSettings::DEFAULTS[:font_size],
+      line_spacing: @line_spacing || UserSettings::DEFAULTS[:line_spacing],
+      text_padding_x: @text_padding_x || UserSettings::DEFAULTS[:text_padding_x],
+      text_padding_y: @text_padding_y || UserSettings::DEFAULTS[:text_padding_y]
+    }
+    changes.each { |key, value| current[key.to_sym] = value }
+
+    probe = UserSettings.allocate
+    probe.instance_variable_set(:@values, UserSettings::DEFAULTS.dup)
+    probe.replace(current).to_h
+  end
+
+  def apply_appearance(changes)
+    values = normalize_appearance(changes)
+    theme_changed = values[:theme] != @current_theme
+    layout_changed = values[:font_family] != @font_family ||
+                     values[:font_size] != @base_font_size ||
+                     values[:line_spacing] != @line_spacing ||
+                     values[:text_padding_x] != @text_padding_x ||
+                     values[:text_padding_y] != @text_padding_y
+
+    @current_theme = values[:theme]
+    @font_family = values[:font_family]
+    @base_font_size = values[:font_size]
+    @line_spacing = values[:line_spacing]
+    @text_padding_x = values[:text_padding_x]
+    @text_padding_y = values[:text_padding_y]
+
+    apply_theme if theme_changed
+    apply_font_settings if layout_changed
+    persist_settings
+    values
+  end
+
+  def open_settings_dialog
+    begin
+      if @settings_dialog && @settings_dialog.exist?
+        @settings_dialog.focus
+        return
+      end
+    rescue TkCallbackBreak, RuntimeError
+      @settings_dialog = nil
+    end
+
+    @settings_dialog = SettingsDialog.new(@root, self)
+  end
+
   def select_theme(name)
     @current_theme = name
     apply_theme
@@ -1518,6 +1573,7 @@ class MarkdownEditor
 
     @settings.replace(
       theme: @current_theme,
+      font_family: @font_family,
       font_size: @base_font_size,
       line_spacing: @line_spacing,
       text_padding_x: @text_padding_x,

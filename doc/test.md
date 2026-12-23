@@ -23,6 +23,8 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - HR Enter shortcut keeps `***` and drops the mirrored closers
 - Save-and-quit does not destroy the window if save did not clear modified
 - Settings defaults, JSON round-trip, unknown theme fallback, corrupt JSON, value clamping
+- A blank font family stays Noto Sans
+- Typed spacing, padding, and font size are clamped, and the note is not reloaded
 - Non-finite settings numbers fall back instead of raising
 - Spacing and padding stop at the same maximum that is saved
 - `persist_settings` writes current editor values and is a no-op without `@settings`
@@ -143,8 +145,10 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 
 ### View
 - [ ] Ctrl+Plus / Minus / 0 → zoom 8–24, reset 12
-- [ ] Increase/Decrease Line Spacing (floor 0)
-- [ ] Increase/Decrease Text Padding (floor 2)
+- [ ] View → Settings opens one window
+- [ ] Theme, font family, size, line spacing, and padding apply without closing the window
+- [ ] A spacing or padding number outside the range is clamped
+- [ ] Close Settings, quit, reopen → values restored
 - [ ] Read-Only Toggle → uneditable, status "Read-Only Mode"
 - [ ] Open file while in read-only → switches back to normal
 - [ ] Change zoom / spacing / padding, quit, reopen → values restored

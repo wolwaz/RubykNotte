@@ -42,8 +42,8 @@
 
 ## Themes
 
-- **Three themes, no per-format styles yet** — Sepia, Dark, and neutral Light. Heading, bold, italic, code, quote, strike, and horizontal-rule styles are still fixed by the theme. Font family is hardcoded to Noto Sans. If it is not installed, Tk falls back silently to a default which may look different. Inline code uses Courier.
-- **Settings file is JSON** — Theme, zoom, spacing, and padding are stored in `~/.markdown_editor_backups/settings.json`. A corrupt file is ignored and defaults are used. Unknown theme names fall back to Sepia.
+- **Three themes, no per-format styles yet** — Sepia, Dark, and neutral Light. Heading, bold, italic, code, quote, strike, and horizontal-rule styles are still fixed by the theme. The note's font family is chosen on the settings page. Noto Sans is the default. If that family is not installed, Tk falls back silently to a default which may look different. Inline code uses Courier.
+- **Settings file is JSON** — Theme, font family, zoom, spacing, and padding are stored in `~/.markdown_editor_backups/settings.json`. A corrupt file is ignored and defaults are used. Unknown theme names fall back to Sepia. A blank font family falls back to Noto Sans. The settings page is not required for startup.
 
 ## Platform
 

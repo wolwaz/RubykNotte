@@ -5,6 +5,7 @@
 class UserSettings
   DEFAULTS = {
     theme: :sepia,
+    font_family: 'Noto Sans',
     font_size: 12,
     line_spacing: 4,
     text_padding_x: 25,
@@ -70,6 +71,8 @@ class UserSettings
     when :theme
       name = value.to_s.to_sym
       Theme::THEMES.key?(name) ? name : DEFAULTS[:theme]
+    when :font_family
+      clean_font_family(value)
     when :font_size
       clamp_int(value, 8, 24, DEFAULTS[:font_size])
     when :line_spacing
@@ -90,9 +93,24 @@ class UserSettings
     fallback
   end
 
+  def clean_font_family(value)
+    text = value.is_a?(String) ? value.dup : value.to_s.dup
+    text.force_encoding(Encoding::UTF_8)
+    return DEFAULTS[:font_family] unless text.valid_encoding?
+
+    text = text.strip
+    return DEFAULTS[:font_family] if text.empty? || text.length > 80
+    return DEFAULTS[:font_family] if text.match?(/[[:cntrl:]]/)
+
+    text
+  rescue ArgumentError, TypeError, RangeError, EncodingError
+    DEFAULTS[:font_family]
+  end
+
   def serializable
     {
       'theme' => @values[:theme].to_s,
+      'font_family' => @values[:font_family].to_s,
       'font_size' => @values[:font_size],
       'line_spacing' => @values[:line_spacing],
       'text_padding_x' => @values[:text_padding_x],

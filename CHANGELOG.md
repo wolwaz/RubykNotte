@@ -6,6 +6,25 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.6.0] — unreleased — `v0.6`
+
+One settings page for how the page looks.
+
+### Added
+- View → Settings opens one window. It is not a document tab
+- Theme, font size, and font family. Noto Sans stays the default. The family applies to the note without reloading it. Headings, bold, italic, and strike use that family. Inline code stays Courier
+- Line spacing, horizontal padding, and vertical padding are typed numbers. A value outside the range is clamped: spacing 0–40, padding 2–100. A change applies immediately and is saved
+
+### Changed
+- View no longer has Increase or Decrease for line spacing or text padding. Zoom in, zoom out, and reset zoom stay
+- The roadmap now includes a later color palette and another try at the GUI. Neither is part of this release
+
+### Validation
+- Headless coverage for the font family default, a blank family, and typed spacing and padding
+- A real Tk window has not confirmed that Settings opens
+
+---
+
 ## [0.5.3] — unreleased — `v0.5.3`
 
 Heading type-ahead follows the character that was typed.
