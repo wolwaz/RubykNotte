@@ -12,6 +12,26 @@ class UserSettings
     text_padding_y: 20
   }.freeze
 
+  LIMITS = {
+    font_size: 8..24,
+    line_spacing: 0..40,
+    text_padding_x: 2..100,
+    text_padding_y: 2..100
+  }.freeze
+
+  # :ok and :clamped carry the number that should be stored.
+  # :invalid means the text was not a whole number.
+  def self.whole_number(value, min, max)
+    text = value.to_s.strip
+    return [:invalid, nil] unless text.match?(/\A[+-]?\d+\z/)
+
+    number = Integer(text, 10)
+    stored = [[number, min].max, max].min
+    [stored == number ? :ok : :clamped, stored]
+  rescue ArgumentError, TypeError, RangeError
+    [:invalid, nil]
+  end
+
   def self.default_path
     File.join(Dir.home, '.markdown_editor_backups', 'settings.json')
   end
@@ -73,12 +93,9 @@ class UserSettings
       Theme::THEMES.key?(name) ? name : DEFAULTS[:theme]
     when :font_family
       clean_font_family(value)
-    when :font_size
-      clamp_int(value, 8, 24, DEFAULTS[:font_size])
-    when :line_spacing
-      clamp_int(value, 0, 40, DEFAULTS[:line_spacing])
-    when :text_padding_x, :text_padding_y
-      clamp_int(value, 2, 100, DEFAULTS[key])
+    when :font_size, :line_spacing, :text_padding_x, :text_padding_y
+      range = LIMITS[key]
+      clamp_int(value, range.min, range.max, DEFAULTS[key])
     else
       value
     end

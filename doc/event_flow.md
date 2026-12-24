@@ -155,11 +155,11 @@ Headings button builds a borderless listbox of cached headers, highlights the cu
 - View → Settings → typed line spacing (0–40), horizontal padding, and vertical padding (2–100)
 - The same window sets the font family. Noto Sans is the default. The note is not reloaded
 
-Each path calls `apply_font_settings` (widget font, spacing1/2/3, padx/pady, highlighter fonts). A value outside the range is clamped, then saved.
+Each path calls `apply_font_settings` (widget font, spacing1/2/3, padx/pady, highlighter fonts). A value outside the range is clamped, then saved. Text that is not a whole number is put back and reported. If the settings file cannot be written, that is reported once; the change stays on screen until quit.
 
 ## Theme switch
 
-Sets `@current_theme` and `apply_theme`: root, text colors, ttk styles, menus, highlighter tag colors. Existing tags pick up new colors without a full re-parse.
+Sets `@current_theme` and `apply_theme`: root, text colors, ttk styles (including entries, radios, and the font list), menus, highlighter tag colors. Existing tags pick up new colors without a full re-parse. The settings window is a Tk toplevel painted to the same background, because ttk has no toplevel.
 
 ## Background backup & crash recovery
 

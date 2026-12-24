@@ -1526,6 +1526,16 @@ class UserSettingsRegressionTest < Minitest::Test
     end
   end
 
+  def test_whole_numbers_are_clamped_and_other_text_is_rejected
+    assert_equal [:ok, 12], UserSettings.whole_number('12', 8, 24)
+    assert_equal [:ok, 8], UserSettings.whole_number('+8', 8, 24)
+    assert_equal [:clamped, 24], UserSettings.whole_number('99', 8, 24)
+    assert_equal [:clamped, 0], UserSettings.whole_number('-3', 0, 40)
+    assert_equal [:invalid, nil], UserSettings.whole_number('1.5', 8, 24)
+    assert_equal [:invalid, nil], UserSettings.whole_number('abc', 8, 24)
+    assert_equal [:invalid, nil], UserSettings.whole_number('  ', 8, 24)
+  end
+
   def test_blank_font_family_stays_noto_sans
     Dir.mktmpdir('rubyknotte-settings') do |dir|
       path = File.join(dir, 'settings.json')
@@ -1619,6 +1629,54 @@ class PersistSettingsRegressionTest < Minitest::Test
     assert_equal 'Noto Sans', editor.instance_variable_get(:@font_family)
     assert_equal :dark, editor.instance_variable_get(:@current_theme)
     assert_equal [:font, :theme, :font], applied
+  end
+
+  def test_an_invalid_number_does_not_replace_the_setting
+    editor = MarkdownEditor.allocate
+    editor.instance_variable_set(:@settings, nil)
+    editor.instance_variable_set(:@current_theme, :sepia)
+    editor.instance_variable_set(:@font_family, 'Noto Sans')
+    editor.instance_variable_set(:@base_font_size, 12)
+    editor.instance_variable_set(:@line_spacing, 4)
+    editor.instance_variable_set(:@text_padding_x, 25)
+    editor.instance_variable_set(:@text_padding_y, 20)
+    editor.define_singleton_method(:apply_font_settings) {}
+    editor.define_singleton_method(:apply_theme) {}
+    editor.define_singleton_method(:persist_settings) { true }
+
+    status, shown = editor.apply_setting_number(:font_size, 'nope')
+    assert_equal :invalid, status
+    assert_equal 12, shown
+    assert_equal 12, editor.instance_variable_get(:@base_font_size)
+
+    status, shown = editor.apply_setting_number(:text_padding_x, '1')
+    assert_equal :applied, status
+    assert_equal 2, shown
+    assert_equal 2, editor.instance_variable_get(:@text_padding_x)
+  end
+
+  def test_a_failed_settings_save_is_reported_once
+    editor = MarkdownEditor.allocate
+    settings = UserSettings.allocate
+    settings.instance_variable_set(:@values, UserSettings::DEFAULTS.dup)
+    settings.define_singleton_method(:replace) { |**_attrs| self }
+    settings.define_singleton_method(:save) { false }
+    editor.instance_variable_set(:@settings, settings)
+    editor.instance_variable_set(:@current_theme, :sepia)
+    editor.instance_variable_set(:@font_family, 'Noto Sans')
+    editor.instance_variable_set(:@base_font_size, 12)
+    editor.instance_variable_set(:@line_spacing, 4)
+    editor.instance_variable_set(:@text_padding_x, 25)
+    editor.instance_variable_set(:@text_padding_y, 20)
+
+    messages = []
+    Tk.define_singleton_method(:messageBox) { |**kwargs| messages << kwargs; 'ok' }
+
+    refute editor.persist_settings
+    refute editor.persist_settings
+
+    assert_equal 1, messages.length
+    assert_equal 'Settings Not Saved', messages.first[:title]
   end
 end
 

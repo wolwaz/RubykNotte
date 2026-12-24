@@ -1,17 +1,19 @@
 # frozen_string_literal: true
 
-# One window for appearance. Not a document tab. A change is applied and
-# saved as it is made. Numbers are clamped by the editor, then shown back.
+# One window for appearance. Not a document tab. A whole number is clamped
+# and saved as it is made. Other text is put back and reported.
 class SettingsDialog
   def initialize(root, app)
     @root = root
     @app = app
     @callback_refs = []
     @syncing = false
+    @reporting = false
 
     @dialog = TkToplevel.new(@root) { title 'Settings' }
     @dialog.transient(@root)
     @dialog.resizable(false, false)
+    @dialog.configure(borderwidth: 0, highlightthickness: 0)
     @syncing = true
 
     build
@@ -35,13 +37,20 @@ class SettingsDialog
     @dialog.focus
   end
 
+  def toplevel
+    @dialog
+  end
+
   private
 
   def build
     content = Tk::Tile::Frame.new(@dialog)
     content.pack(fill: 'both', expand: true, padx: 18, pady: 16)
 
-    heading = Tk::Tile::Label.new(content) { text +'Appearance' }
+    heading = Tk::Tile::Label.new(content) {
+      text +'Appearance'
+      font Theme::FONTS[:ui]
+    }
     heading.grid(row: 0, column: 0, columnspan: 2, sticky: 'w', pady: [0, 12])
 
     add_label(content, 'Theme', 1)
@@ -59,11 +68,15 @@ class SettingsDialog
         value theme_value
         variable theme_var
         command theme_command
+        font Theme::FONTS[:ui]
       }.pack(side: 'left', padx: [0, 12])
     end
 
     add_label(content, 'Font', 2)
-    @family = Tk::Tile::Combobox.new(content) { width 28 }
+    @family = Tk::Tile::Combobox.new(content) {
+      width 28
+      font Theme::FONTS[:ui]
+    }
     @family.state('readonly')
     @family.values = font_names
     @family.grid(row: 2, column: 1, sticky: 'w', pady: 4)
@@ -78,20 +91,30 @@ class SettingsDialog
 
     close_command = proc { @dialog.destroy }
     @callback_refs << close_command
-    close_button = Tk::Tile::Button.new(content) { text +'Close'; command close_command }
+    close_button = Tk::Tile::Button.new(content) {
+      text +'Close'
+      command close_command
+      font Theme::FONTS[:ui]
+    }
     close_button.grid(row: 7, column: 0, columnspan: 2, sticky: 'e', pady: [16, 0])
   end
 
   def add_label(parent, caption, row)
     shown = caption.dup
-    label = Tk::Tile::Label.new(parent) { text shown }
+    label = Tk::Tile::Label.new(parent) {
+      text shown
+      font Theme::FONTS[:ui]
+    }
     label.grid(row: row, column: 0, sticky: 'w', padx: [0, 16], pady: 4)
     label
   end
 
   def add_number(parent, text, row)
     add_label(parent, text, row)
-    entry = Tk::Tile::Entry.new(parent) { width 8 }
+    entry = Tk::Tile::Entry.new(parent) {
+      width 8
+      font Theme::FONTS[:ui]
+    }
     entry.grid(row: row, column: 1, sticky: 'w', pady: 4)
     command = proc { commit_number(entry) }
     @callback_refs << command
@@ -139,7 +162,7 @@ class SettingsDialog
   end
 
   def commit_number(entry)
-    return if @syncing
+    return if @syncing || @reporting
 
     key = {
       @size => :font_size,
@@ -148,10 +171,33 @@ class SettingsDialog
       @pad_y => :text_padding_y
     }[entry]
     return unless key
+    return if entry.get.to_s.strip == @app.appearance[key].to_s
 
-    values = @app.apply_appearance(key => entry.get)
+    status, shown = @app.apply_setting_number(key, entry.get)
     @syncing = true
-    entry.value = values[key].to_s
+    entry.value = shown.to_s
+    @syncing = false
+    return unless status == :invalid
+
+    label = {
+      font_size: 'Size',
+      line_spacing: 'Line spacing',
+      text_padding_x: 'Horizontal padding',
+      text_padding_y: 'Vertical padding'
+    }[key]
+    range = UserSettings::LIMITS[key]
+    @reporting = true
+    Tk.messageBox(
+      parent: @dialog,
+      type: 'ok',
+      icon: 'error',
+      title: 'Invalid Number',
+      message: +"#{label} must be a whole number from #{range.min} to #{range.max}."
+    )
+    @reporting = false
+    entry.focus
+  rescue StandardError
+    @reporting = false
     @syncing = false
   end
 end

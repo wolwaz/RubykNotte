@@ -25,6 +25,8 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - Settings defaults, JSON round-trip, unknown theme fallback, corrupt JSON, value clamping
 - A blank font family stays Noto Sans
 - Typed spacing, padding, and font size are clamped, and the note is not reloaded
+- A size, spacing, or padding value that is not a whole number does not change the setting
+- A failed settings save is reported once
 - Non-finite settings numbers fall back instead of raising
 - Spacing and padding stop at the same maximum that is saved
 - `persist_settings` writes current editor values and is a no-op without `@settings`
@@ -148,6 +150,7 @@ The suite loads application classes **without** starting Tk/Tile. It is not a su
 - [ ] View → Settings opens one window
 - [ ] Theme, font family, size, line spacing, and padding apply without closing the window
 - [ ] A spacing or padding number outside the range is clamped
+- [ ] A value that is not a whole number is put back, with a message
 - [ ] Close Settings, quit, reopen → values restored
 - [ ] Read-Only Toggle → uneditable, status "Read-Only Mode"
 - [ ] Open file while in read-only → switches back to normal

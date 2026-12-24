@@ -1445,6 +1445,8 @@ class MarkdownEditor
     Tk::Tile::Style.configure('Status.TLabel', font: ui_font, background: c[:status_bg], foreground: c[:muted_fg])
     Tk::Tile::Style.configure('Toolbar.TLabel', font: ui_font, background: c[:toolbar_bg], foreground: c[:text_fg])
 
+    style_input_widgets(c, ui_font)
+
     Tk::Tile::Style.configure('TNotebook', background: c[:window_bg], borderwidth: 0)
     Tk::Tile::Style.configure('TNotebook.Tab', font: ui_font, padding: "#{Theme::SPACING[:lg]} #{Theme::SPACING[:sm]}", background: c[:toolbar_bg], foreground: c[:muted_fg], borderwidth: 0)
     Tk::Tile::Style.map('TNotebook.Tab',
@@ -1468,6 +1470,78 @@ class MarkdownEditor
     end
 
     @editor.highlighter.apply_theme(c)
+  end
+
+  # Entries, radios, and the font list are ttk. Their clam defaults are a
+  # gray frame and a white field, which fights Sepia and Dark. There is no
+  # ttk toplevel, so the window itself stays a Tk toplevel painted to match.
+  def style_input_widgets(colors, ui_font)
+    Tk::Tile::Style.configure(
+      'TEntry',
+      font: ui_font,
+      foreground: colors[:text_fg],
+      fieldbackground: colors[:editor_bg],
+      insertcolor: colors[:text_fg],
+      bordercolor: colors[:border],
+      lightcolor: colors[:editor_bg],
+      darkcolor: colors[:border]
+    )
+    Tk::Tile::Style.map(
+      'TEntry',
+      foreground: [:disabled, colors[:muted_fg]],
+      fieldbackground: [:disabled, colors[:button_bg]],
+      bordercolor: [:focus, colors[:accent]],
+      lightcolor: [:focus, colors[:editor_bg]],
+      darkcolor: [:focus, colors[:accent]]
+    )
+
+    Tk::Tile::Style.configure(
+      'TCombobox',
+      font: ui_font,
+      foreground: colors[:text_fg],
+      fieldbackground: colors[:editor_bg],
+      background: colors[:button_bg],
+      arrowcolor: colors[:text_fg],
+      insertcolor: colors[:text_fg],
+      bordercolor: colors[:border]
+    )
+    Tk::Tile::Style.map(
+      'TCombobox',
+      foreground: [:readonly, colors[:text_fg], :disabled, colors[:muted_fg]],
+      fieldbackground: [:readonly, colors[:editor_bg], :disabled, colors[:button_bg]],
+      background: [:active, colors[:button_hover], :pressed, colors[:button_pressed]],
+      arrowcolor: [:disabled, colors[:muted_fg]],
+      bordercolor: [:focus, colors[:accent]]
+    )
+
+    Tk::Tile::Style.configure(
+      'TRadiobutton',
+      font: ui_font,
+      background: colors[:window_bg],
+      foreground: colors[:text_fg],
+      indicatorbackground: colors[:editor_bg]
+    )
+    Tk::Tile::Style.map(
+      'TRadiobutton',
+      background: [:active, colors[:window_bg], :pressed, colors[:window_bg]],
+      foreground: [:active, colors[:text_fg], :disabled, colors[:muted_fg]],
+      indicatorbackground: [:pressed, colors[:button_bg], :alternate, colors[:accent], :disabled, colors[:button_bg]]
+    )
+
+    style_combobox_popdown(colors)
+  end
+
+  def style_combobox_popdown(colors)
+    return unless defined?(TkOption) && TkOption.respond_to?(:add)
+
+    {
+      'background' => colors[:editor_bg],
+      'foreground' => colors[:text_fg],
+      'selectBackground' => colors[:selection],
+      'selectForeground' => colors[:text_fg]
+    }.each do |option, value|
+      TkOption.add("*TCombobox*Listbox.#{option}", value)
+    end
   end
 
   def apply_font_settings
@@ -1549,6 +1623,20 @@ class MarkdownEditor
     values
   end
 
+  # A whole number is applied and clamped. Anything else leaves the setting
+  # alone and tells the caller to put the old number back.
+  def apply_setting_number(key, text)
+    range = UserSettings::LIMITS[key]
+    current = appearance[key]
+    return [:invalid, current] unless range
+
+    status, number = UserSettings.whole_number(text, range.min, range.max)
+    return [:invalid, current] if status == :invalid
+
+    apply_appearance(key => number)
+    [:applied, appearance[key]]
+  end
+
   def open_settings_dialog
     begin
       if @settings_dialog && @settings_dialog.exist?
@@ -1569,7 +1657,7 @@ class MarkdownEditor
   end
 
   def persist_settings
-    return unless @settings
+    return false unless @settings
 
     @settings.replace(
       theme: @current_theme,
@@ -1579,9 +1667,40 @@ class MarkdownEditor
       text_padding_x: @text_padding_x,
       text_padding_y: @text_padding_y
     )
-    @settings.save
+    if @settings.save
+      @settings_save_reported = false
+      true
+    else
+      report_settings_save_failure
+      false
+    end
   rescue StandardError
+    report_settings_save_failure
     false
+  end
+
+  def report_settings_save_failure
+    return if @settings_save_reported
+
+    @settings_save_reported = true
+    return unless defined?(Tk) && Tk.respond_to?(:messageBox)
+
+    message = +'The change is on screen, but the settings file could not be written. It will not be there after a restart.'
+    options = { type: 'ok', icon: 'warning', title: 'Settings Not Saved', message: message }
+    parent = settings_dialog_window
+    options[:parent] = parent if parent
+    Tk.messageBox(**options)
+  rescue StandardError
+    nil
+  end
+
+  def settings_dialog_window
+    return unless @settings_dialog.respond_to?(:toplevel)
+
+    window = @settings_dialog.toplevel
+    window if window.respond_to?(:exist?) && window.exist?
+  rescue StandardError
+    nil
   end
 
   def zoom_in
