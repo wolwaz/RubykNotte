@@ -23,10 +23,11 @@ One settings page for how the page looks.
 - Settings entries, radios, and the font list use the ttk styles for the current theme. The window itself stays a Tk toplevel, because ttk has no toplevel
 - A size, spacing, or padding value that is not a whole number is put back, and the editor says what range it wanted. A number outside that range is still clamped
 - A settings file that cannot be written is reported once. The change stays on screen for this session
+- Settings opens the whole page. The theme radios are created without the indicator style that stopped the window after Appearance and Theme
 
 ### Validation
 - Headless coverage for the font family default, a blank family, and typed spacing and padding
-- A real Tk window has not confirmed that Settings opens
+- A real Tk window stopped inside Settings after Appearance and Theme. That path is fixed and needs another look
 
 ---
 

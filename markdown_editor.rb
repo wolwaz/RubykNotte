@@ -1518,14 +1518,12 @@ class MarkdownEditor
       'TRadiobutton',
       font: ui_font,
       background: colors[:window_bg],
-      foreground: colors[:text_fg],
-      indicatorbackground: colors[:editor_bg]
+      foreground: colors[:text_fg]
     )
     Tk::Tile::Style.map(
       'TRadiobutton',
-      background: [:active, colors[:window_bg], :pressed, colors[:window_bg]],
-      foreground: [:active, colors[:text_fg], :disabled, colors[:muted_fg]],
-      indicatorbackground: [:pressed, colors[:button_bg], :alternate, colors[:accent], :disabled, colors[:button_bg]]
+      background: [:active, colors[:window_bg], :pressed, colors[:window_bg], :disabled, colors[:window_bg]],
+      foreground: [:disabled, colors[:muted_fg]]
     )
 
     style_combobox_popdown(colors)

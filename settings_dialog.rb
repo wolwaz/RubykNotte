@@ -15,10 +15,14 @@ class SettingsDialog
     @dialog.resizable(false, false)
     @dialog.configure(borderwidth: 0, highlightthickness: 0)
     @syncing = true
-
-    build
-    paint
-    sync_from_app
+    begin
+      build
+      paint
+      sync_from_app
+    rescue StandardError
+      @dialog.destroy if @dialog
+      raise
+    end
     @syncing = false
 
     close_proc = proc { @dialog.destroy }
@@ -47,37 +51,39 @@ class SettingsDialog
     content = Tk::Tile::Frame.new(@dialog)
     content.pack(fill: 'both', expand: true, padx: 18, pady: 16)
 
+    ui = dialog_font
     heading = Tk::Tile::Label.new(content) {
       text +'Appearance'
-      font Theme::FONTS[:ui]
+      font ui
     }
     heading.grid(row: 0, column: 0, columnspan: 2, sticky: 'w', pady: [0, 12])
 
     add_label(content, 'Theme', 1)
     theme_row = Tk::Tile::Frame.new(content)
     theme_row.grid(row: 1, column: 1, sticky: 'w', pady: 4)
-    @theme = TkVariable.new('sepia')
+    @theme = TkVariable.new(+'sepia')
     theme_var = @theme
     theme_command = proc { commit_theme }
     @callback_refs << theme_command
+    radios = []
     [['Sepia', 'sepia'], ['Dark', 'dark'], ['Light', 'light']].each do |label, value|
-      theme_label = label.dup
-      theme_value = value.dup
-      Tk::Tile::RadioButton.new(theme_row) {
-        text theme_label
-        value theme_value
-        variable theme_var
-        command theme_command
-        font Theme::FONTS[:ui]
-      }.pack(side: 'left', padx: [0, 12])
+      radio = Tk::Tile::RadioButton.new(theme_row, {
+        text: label.dup,
+        value: value.dup,
+        variable: theme_var,
+        font: dialog_font
+      })
+      radio.pack(side: 'left', padx: [0, 12])
+      radios << radio
     end
+    radios.each { |radio| radio.command(theme_command) }
 
     add_label(content, 'Font', 2)
-    @family = Tk::Tile::Combobox.new(content) {
-      width 28
-      font Theme::FONTS[:ui]
-    }
-    @family.state('readonly')
+    @family = Tk::Tile::Combobox.new(content, {
+      width: 28,
+      font: dialog_font,
+      state: 'readonly'
+    })
     @family.values = font_names
     @family.grid(row: 2, column: 1, sticky: 'w', pady: 4)
     family_command = proc { commit_family }
@@ -91,19 +97,21 @@ class SettingsDialog
 
     close_command = proc { @dialog.destroy }
     @callback_refs << close_command
+    close_ui = dialog_font
     close_button = Tk::Tile::Button.new(content) {
       text +'Close'
       command close_command
-      font Theme::FONTS[:ui]
+      font close_ui
     }
     close_button.grid(row: 7, column: 0, columnspan: 2, sticky: 'e', pady: [16, 0])
   end
 
   def add_label(parent, caption, row)
     shown = caption.dup
+    ui = dialog_font
     label = Tk::Tile::Label.new(parent) {
       text shown
-      font Theme::FONTS[:ui]
+      font ui
     }
     label.grid(row: row, column: 0, sticky: 'w', padx: [0, 16], pady: 4)
     label
@@ -111,9 +119,10 @@ class SettingsDialog
 
   def add_number(parent, text, row)
     add_label(parent, text, row)
+    ui = dialog_font
     entry = Tk::Tile::Entry.new(parent) {
       width 8
-      font Theme::FONTS[:ui]
+      font ui
     }
     entry.grid(row: row, column: 1, sticky: 'w', pady: 4)
     command = proc { commit_number(entry) }
@@ -127,10 +136,15 @@ class SettingsDialog
     names = Array(TkFont.families).map { |name| name.to_s.strip }.reject(&:empty?)
     names = ['Noto Sans'] if names.empty?
     current = @app.font_family.to_s
-    names << current unless current.empty? || names.include?(current)
+    names << current.dup unless current.empty? || names.include?(current)
     names.uniq.sort_by(&:downcase)
   rescue StandardError
     ['Noto Sans']
+  end
+
+  def dialog_font
+    family, size = Theme::FONTS[:ui]
+    [family.to_s.dup, size]
   end
 
   def paint
@@ -140,12 +154,12 @@ class SettingsDialog
 
   def sync_from_app
     values = @app.appearance
-    @theme.value = values[:theme].to_s
-    @family.set(values[:font_family].to_s)
-    @size.value = values[:font_size].to_s
-    @spacing.value = values[:line_spacing].to_s
-    @pad_x.value = values[:text_padding_x].to_s
-    @pad_y.value = values[:text_padding_y].to_s
+    @theme.value = values[:theme].to_s.dup
+    @family.set(values[:font_family].to_s.dup)
+    @size.value = values[:font_size].to_s.dup
+    @spacing.value = values[:line_spacing].to_s.dup
+    @pad_x.value = values[:text_padding_x].to_s.dup
+    @pad_y.value = values[:text_padding_y].to_s.dup
   end
 
   def commit_theme
