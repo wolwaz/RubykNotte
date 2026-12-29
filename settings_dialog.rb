@@ -70,8 +70,7 @@ class SettingsDialog
       radio = Tk::Tile::RadioButton.new(theme_row, {
         text: label.dup,
         value: value.dup,
-        variable: theme_var,
-        font: dialog_font
+        variable: theme_var
       })
       radio.pack(side: 'left', padx: [0, 12])
       radios << radio
@@ -97,11 +96,9 @@ class SettingsDialog
 
     close_command = proc { @dialog.destroy }
     @callback_refs << close_command
-    close_ui = dialog_font
     close_button = Tk::Tile::Button.new(content) {
       text +'Close'
       command close_command
-      font close_ui
     }
     close_button.grid(row: 7, column: 0, columnspan: 2, sticky: 'e', pady: [16, 0])
   end
