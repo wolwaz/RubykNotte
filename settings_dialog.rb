@@ -87,7 +87,7 @@ class SettingsDialog
     @family.grid(row: 2, column: 1, sticky: 'w', pady: 4)
     family_command = proc { commit_family }
     @callback_refs << family_command
-    @family.bind('ComboboxSelected', family_command)
+    @family.bind('<ComboboxSelected>', family_command)
 
     @size = add_number(content, 'Size', 3)
     @spacing = add_number(content, 'Line spacing', 4)
