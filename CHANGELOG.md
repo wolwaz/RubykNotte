@@ -23,7 +23,7 @@ One settings page for how the page looks.
 - Settings entries, radios, and the font list use the ttk styles for the current theme. The window itself stays a Tk toplevel, because ttk has no toplevel
 - A size, spacing, or padding value that is not a whole number is put back, and the editor says what range it wanted. A number outside that range is still clamped
 - A settings file that cannot be written is reported once. The change stays on screen for this session
-- Settings opens the whole page. Theme radios and the Close button do not take a widget font; ttk has no `-font` on those controls, and the font comes from the style
+- Settings opens the whole page. Theme radios and the Close button do not take a widget font; ttk has no `-font` on those controls, and the font comes from the style. The font list listens for `ComboboxSelected` without an extra pair of brackets, which Tk rejects
 
 ### Validation
 - Headless coverage for the font family default, a blank family, and typed spacing and padding
