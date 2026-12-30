@@ -15,34 +15,34 @@ module Theme
 
   THEMES = {
     sepia: {
-      window_bg: '#EFE6D2', toolbar_bg: '#E8DDC7', status_bg: '#E8DDC7',
-      editor_bg: '#F8F1E3', text_fg: '#3E2C1F', muted_fg: '#705E4B',
-      border: '#C8BDA8', button_bg: '#E5DAC1', button_hover: '#D9CBB0',
-      button_pressed: '#CCBDA0', accent: '#3DAEE9', selection: '#B9DDF2',
-      menu_hover: '#D9CBB0', md_symbol: '#A08C70',
-      code_bg: '#E0D5BD', code_fg: '#8B4513',
-      blockquote_fg: '#705E4B', hr_color: '#A08C70',
-      strike_fg: '#9A8870'
+      window_bg: '#F4E6CF', toolbar_bg: '#EAD9BC', status_bg: '#EAD9BC',
+      editor_bg: '#FBF4E6', text_fg: '#3C2A1C', muted_fg: '#7D6A55',
+      border: '#D2C0A4', button_bg: '#E6D4B6', button_hover: '#D9C4A0',
+      button_pressed: '#CDB58C', accent: '#B56E38', selection: '#E8C992',
+      menu_hover: '#D9C4A0', md_symbol: '#A08B70',
+      code_bg: '#EFE0C6', code_fg: '#9A5528',
+      blockquote_fg: '#7D6A55', hr_color: '#C4B094',
+      strike_fg: '#A08B74'
     },
     dark: {
-      window_bg: '#2B2420', toolbar_bg: '#241F1C', status_bg: '#241F1C',
-      editor_bg: '#2F2925', text_fg: '#E2D5C2', muted_fg: '#AFA18E',
-      border: '#4A4038', button_bg: '#39312C', button_hover: '#474039',
-      button_pressed: '#51473E', accent: '#5AAFE3', selection: '#3E6E8C',
-      menu_hover: '#474039', md_symbol: '#81705C',
-      code_bg: '#3A332E', code_fg: '#E8A07A',
-      blockquote_fg: '#AFA18E', hr_color: '#81705C',
-      strike_fg: '#807060'
+      window_bg: '#2C241C', toolbar_bg: '#241E18', status_bg: '#241E18',
+      editor_bg: '#322920', text_fg: '#F0E2D0', muted_fg: '#B5A48E',
+      border: '#4E4338', button_bg: '#3C322A', button_hover: '#4A3E34',
+      button_pressed: '#564838', accent: '#E0A56A', selection: '#6A5138',
+      menu_hover: '#4A3E34', md_symbol: '#8C7A64',
+      code_bg: '#3E342C', code_fg: '#E8A878',
+      blockquote_fg: '#B5A48E', hr_color: '#8C7A64',
+      strike_fg: '#8A7864'
     },
     light: {
-      window_bg: '#F5F5F5', toolbar_bg: '#EEEEEE', status_bg: '#EEEEEE',
-      editor_bg: '#FFFFFF', text_fg: '#222222', muted_fg: '#666666',
-      border: '#CCCCCC', button_bg: '#E8E8E8', button_hover: '#DDDDDD',
-      button_pressed: '#D0D0D0', accent: '#0078D4', selection: '#B3D7FF',
-      menu_hover: '#DDDDDD', md_symbol: '#888888',
-      code_bg: '#F0F0F0', code_fg: '#A52A2A',
-      blockquote_fg: '#666666', hr_color: '#888888',
-      strike_fg: '#999999'
+      window_bg: '#F7F1E7', toolbar_bg: '#EFE6D6', status_bg: '#EFE6D6',
+      editor_bg: '#FFFBF4', text_fg: '#2E261F', muted_fg: '#7A6E62',
+      border: '#E2D5C4', button_bg: '#E9DFD0', button_hover: '#DDD0BC',
+      button_pressed: '#D0C1A8', accent: '#C17A45', selection: '#F0D9B0',
+      menu_hover: '#DDD0BC', md_symbol: '#A89884',
+      code_bg: '#F4EBDD', code_fg: '#9A4E32',
+      blockquote_fg: '#7A6E62', hr_color: '#CDBFA8',
+      strike_fg: '#A89888'
     }
   }
 end

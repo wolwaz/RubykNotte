@@ -17,7 +17,8 @@ One settings page for how the page looks.
 
 ### Changed
 - View no longer has Increase or Decrease for line spacing or text padding. Zoom in, zoom out, and reset zoom stay
-- The roadmap now includes a later color palette and another try at the GUI. Neither is part of this release
+- Sepia, Dark, and Light use a sandy palette. Paper, ink, selection, and the focus ring stay warm. Light is no longer gray, and the selection is no longer blue. The names stay the same. Editing the colors from Settings is still later
+- The roadmap still has an editable color palette and another try at the GUI. Those stay later. The sandy colors above are the built-in themes only
 
 ### Fixed
 - Settings entries, radios, and the font list use the ttk styles for the current theme. The window itself stays a Tk toplevel, because ttk has no toplevel
@@ -27,7 +28,7 @@ One settings page for how the page looks.
 
 ### Validation
 - Headless coverage for the font family default, a blank family, and typed spacing and padding
-- A real Tk window stopped inside Settings after Appearance and Theme. That path is fixed and needs another look
+- Settings opens on a real Tk window
 
 ---
 

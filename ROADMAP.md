@@ -214,6 +214,7 @@ Not part of `v0.6`. The settings page is the place these will be edited. Neither
 
 - [ ] Color palette
   - [ ] Sepia, Dark, and Light stay. A palette is the colors inside the window, not a fourth theme name and not a per-format style
+  - Built-in Sepia, Dark, and Light are already sandy. Choosing different colors on the settings page is still this item
   - [ ] Edited on the settings page, under Appearance
   - [ ] Text stays easy to read. A color that is only decoration does not stay
   - [ ] The file stays plain Markdown
