@@ -18,6 +18,7 @@ One settings page for how the page looks.
 ### Changed
 - View no longer has Increase or Decrease for line spacing or text padding. Zoom in, zoom out, and reset zoom stay
 - Sepia, Dark, and Light use a sandy palette. Paper, ink, selection, and the focus ring stay warm. Light is no longer gray, and the selection is no longer blue. The names stay the same. Editing the colors from Settings is still later
+- Buttons, menu items, checks, radios, fields, the font list, separators, and the scrollbar use that same sand. Clam's gray bevel and blue mark are not left on those controls
 - The roadmap still has an editable color palette and another try at the GUI. Those stay later. The sandy colors above are the built-in themes only
 
 ### Fixed
