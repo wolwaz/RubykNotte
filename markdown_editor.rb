@@ -21,6 +21,7 @@ class MarkdownEditor
 
     @settings = UserSettings.new
     @base_font_size = @settings[:font_size]
+    @font_family = @settings[:font_family]
     @line_spacing = @settings[:line_spacing]
     @text_padding_x = @settings[:text_padding_x]
     @text_padding_y = @settings[:text_padding_y]
@@ -44,6 +45,7 @@ class MarkdownEditor
 
     @find_dialog = nil
     @goto_dialog = nil
+    @settings_dialog = nil
     @header_popup = nil
     @header_popup_scroll = nil
     
@@ -498,24 +500,10 @@ class MarkdownEditor
     
     @view_menu.add('separator')
 
-    inc_spacing_proc = proc { change_spacing(2) }
-    @callback_refs << inc_spacing_proc
-    @view_menu.add('command', label: 'Increase Line Spacing', command: inc_spacing_proc)
+    settings_proc = proc { open_settings_dialog }
+    @callback_refs << settings_proc
+    @view_menu.add('command', label: 'Settings...', command: settings_proc)
 
-    dec_spacing_proc = proc { change_spacing(-2) }
-    @callback_refs << dec_spacing_proc
-    @view_menu.add('command', label: 'Decrease Line Spacing', command: dec_spacing_proc)
-
-    @view_menu.add('separator')
-
-    inc_padding_proc = proc { change_text_padding(2) }
-    @callback_refs << inc_padding_proc
-    @view_menu.add('command', label: 'Increase Text Padding', command: inc_padding_proc)
-
-    dec_padding_proc = proc { change_text_padding(-2) }
-    @callback_refs << dec_padding_proc
-    @view_menu.add('command', label: 'Decrease Text Padding', command: dec_padding_proc)
-    
     @view_menu.add('separator')
 
     goto_line_dialog_proc = proc { goto_line_dialog }
@@ -1418,26 +1406,69 @@ class MarkdownEditor
     @editor.text.foreground(c[:text_fg])
     @editor.text.configure(insertbackground: c[:text_fg], selectbackground: c[:selection], selectforeground: c[:text_fg], highlightbackground: c[:border], highlightcolor: c[:border])
 
+    Tk::Tile::Style.configure('.',
+      background: c[:window_bg],
+      foreground: c[:text_fg],
+      bordercolor: c[:border],
+      darkcolor: c[:border],
+      lightcolor: c[:button_bg],
+      troughcolor: c[:editor_bg],
+      selectbackground: c[:selection],
+      selectforeground: c[:text_fg]
+    )
+    Tk::Tile::Style.map('.',
+      background: [:disabled, c[:button_bg], :active, c[:window_bg]],
+      foreground: [:disabled, c[:muted_fg]],
+      selectbackground: [:'!focus', c[:selection]],
+      selectforeground: [:'!focus', c[:text_fg]]
+    )
+
     Tk::Tile::Style.configure('TFrame', background: c[:window_bg])
     Tk::Tile::Style.configure('Menubar.TFrame', background: c[:window_bg])
     Tk::Tile::Style.configure('Toolbar.TFrame', background: c[:toolbar_bg])
     Tk::Tile::Style.configure('Status.TFrame', background: c[:status_bg])
     Tk::Tile::Style.configure('Tab.TFrame', background: c[:window_bg])
 
-    Tk::Tile::Style.configure('TButton', font: ui_font, background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: "#{Theme::SPACING[:xs]} #{Theme::SPACING[:xs]}")
+    Tk::Tile::Style.configure('TButton',
+      font: ui_font,
+      background: c[:button_bg],
+      foreground: c[:text_fg],
+      bordercolor: c[:border],
+      lightcolor: c[:button_bg],
+      darkcolor: c[:border],
+      borderwidth: 1,
+      relief: 'solid',
+      focusthickness: 0,
+      padding: "#{Theme::SPACING[:xs]} #{Theme::SPACING[:xs]}"
+    )
     Tk::Tile::Style.map('TButton',
       background: [:active, c[:button_hover], :pressed, c[:button_pressed]],
       bordercolor: [:active, c[:border], :focus, c[:accent]],
+      lightcolor: [:pressed, c[:button_pressed], :focus, c[:accent]],
+      darkcolor: [:pressed, c[:button_pressed], :focus, c[:accent]],
       foreground: [:active, c[:text_fg]]
     )
 
-    Tk::Tile::Style.configure('Toolbar.TButton', font: ui_font, background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '1 2')
-    Tk::Tile::Style.configure('Format.TButton', font: ui_font, background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '4 1', width: 0)
-    Tk::Tile::Style.configure('Bold.TButton', font: [ui_font[0], ui_font[1], 'bold'], background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '4 1', width: 0)
-    Tk::Tile::Style.configure('Italic.TButton', font: [ui_font[0], ui_font[1], 'italic'], background: c[:button_bg], foreground: c[:text_fg], borderwidth: 1, relief: 'solid', focusthickness: 0, padding: '4 1', width: 0)
+    button_face = {
+      font: ui_font,
+      background: c[:button_bg],
+      foreground: c[:text_fg],
+      bordercolor: c[:border],
+      lightcolor: c[:button_bg],
+      darkcolor: c[:border],
+      borderwidth: 1,
+      relief: 'solid',
+      focusthickness: 0
+    }
+    Tk::Tile::Style.configure('Toolbar.TButton', **button_face, padding: '1 2')
+    Tk::Tile::Style.configure('Format.TButton', **button_face, padding: '4 1', width: 0)
+    Tk::Tile::Style.configure('Bold.TButton', **button_face, font: [ui_font[0], ui_font[1], 'bold'], padding: '4 1', width: 0)
+    Tk::Tile::Style.configure('Italic.TButton', **button_face, font: [ui_font[0], ui_font[1], 'italic'], padding: '4 1', width: 0)
     toolbar_button_map = {
       background: [:active, c[:button_hover], :pressed, c[:button_pressed]],
       bordercolor: [:active, c[:border], :focus, c[:accent]],
+      lightcolor: [:pressed, c[:button_pressed], :focus, c[:accent]],
+      darkcolor: [:pressed, c[:button_pressed], :focus, c[:accent]],
       foreground: [:active, c[:text_fg]]
     }
     Tk::Tile::Style.map('Toolbar.TButton', **toolbar_button_map)
@@ -1445,17 +1476,31 @@ class MarkdownEditor
     Tk::Tile::Style.map('Bold.TButton', **toolbar_button_map)
     Tk::Tile::Style.map('Italic.TButton', **toolbar_button_map)
 
-    Tk::Tile::Style.configure('Menubar.TButton', font: ui_font, background: c[:window_bg], foreground: c[:text_fg], borderwidth: 0, relief: 'flat', focusthickness: 0, padding: "#{Theme::SPACING[:sm]} #{Theme::SPACING[:xs]}")
+    Tk::Tile::Style.configure('Menubar.TButton',
+      font: ui_font,
+      background: c[:window_bg],
+      foreground: c[:text_fg],
+      bordercolor: c[:window_bg],
+      lightcolor: c[:window_bg],
+      darkcolor: c[:window_bg],
+      borderwidth: 0,
+      relief: 'flat',
+      focusthickness: 0,
+      padding: "#{Theme::SPACING[:sm]} #{Theme::SPACING[:xs]}"
+    )
     Tk::Tile::Style.map('Menubar.TButton',
       background: [:active, c[:menu_hover], :pressed, c[:button_pressed]],
-      borderwidth: [:active, 1, :pressed, 1],
-      relief: [:active, 'solid', :pressed, 'solid'],
+      bordercolor: [:active, c[:menu_hover], :pressed, c[:button_pressed]],
+      lightcolor: [:active, c[:menu_hover], :pressed, c[:button_pressed]],
+      darkcolor: [:active, c[:menu_hover], :pressed, c[:button_pressed]],
       foreground: [:active, c[:text_fg]]
     )
 
     Tk::Tile::Style.configure('TLabel', font: ui_font, background: c[:window_bg], foreground: c[:text_fg])
     Tk::Tile::Style.configure('Status.TLabel', font: ui_font, background: c[:status_bg], foreground: c[:muted_fg])
     Tk::Tile::Style.configure('Toolbar.TLabel', font: ui_font, background: c[:toolbar_bg], foreground: c[:text_fg])
+
+    style_input_widgets(c, ui_font)
 
     Tk::Tile::Style.configure('TNotebook', background: c[:window_bg], borderwidth: 0)
     Tk::Tile::Style.configure('TNotebook.Tab', font: ui_font, padding: "#{Theme::SPACING[:lg]} #{Theme::SPACING[:sm]}", background: c[:toolbar_bg], foreground: c[:muted_fg], borderwidth: 0)
@@ -1464,8 +1509,18 @@ class MarkdownEditor
       foreground: [:selected, c[:text_fg]]
     )
 
-    Tk::Tile::Style.configure('Vertical.TScrollbar', background: c[:button_bg], troughcolor: c[:editor_bg], borderwidth: 0, arrowsize: 15, arrowcolor: c[:muted_fg])
-    Tk::Tile::Style.map('Vertical.TScrollbar', background: [:active, c[:button_hover]])
+    Tk::Tile::Style.configure('TSeparator', background: c[:border])
+
+    Tk::Tile::Style.configure('TScrollbar',
+      background: c[:button_bg],
+      troughcolor: c[:editor_bg],
+      bordercolor: c[:border],
+      lightcolor: c[:button_bg],
+      darkcolor: c[:border],
+      arrowcolor: c[:muted_fg],
+      borderwidth: 0
+    )
+    Tk::Tile::Style.map('TScrollbar', background: [:active, c[:button_hover]])
 
     [@file_menu, @edit_menu, @view_menu, @theme_menu].each do |menu|
       menu.configure(
@@ -1473,6 +1528,7 @@ class MarkdownEditor
         foreground: c[:text_fg],
         activebackground: c[:menu_hover],
         activeforeground: c[:text_fg],
+        disabledforeground: c[:muted_fg],
         borderwidth: 1,
         relief: 'solid',
         activeborderwidth: 0
@@ -1482,14 +1538,108 @@ class MarkdownEditor
     @editor.highlighter.apply_theme(c)
   end
 
+  # Entries, radios, and the font list are ttk. Their clam defaults are a
+  # gray frame and a white field, which fights Sepia and Dark. There is no
+  # ttk toplevel, so the window itself stays a Tk toplevel painted to match.
+  def style_input_widgets(colors, ui_font)
+    Tk::Tile::Style.configure(
+      'TEntry',
+      font: ui_font,
+      foreground: colors[:text_fg],
+      fieldbackground: colors[:editor_bg],
+      insertcolor: colors[:text_fg],
+      bordercolor: colors[:border],
+      lightcolor: colors[:border],
+      darkcolor: colors[:border]
+    )
+    Tk::Tile::Style.map(
+      'TEntry',
+      foreground: [:disabled, colors[:muted_fg]],
+      fieldbackground: [:disabled, colors[:button_bg]],
+      bordercolor: [:focus, colors[:accent]],
+      lightcolor: [:focus, colors[:accent]],
+      darkcolor: [:focus, colors[:accent]]
+    )
+
+    Tk::Tile::Style.configure(
+      'TCombobox',
+      font: ui_font,
+      foreground: colors[:text_fg],
+      fieldbackground: colors[:editor_bg],
+      background: colors[:button_bg],
+      arrowcolor: colors[:text_fg],
+      insertcolor: colors[:text_fg],
+      bordercolor: colors[:border],
+      lightcolor: colors[:border],
+      darkcolor: colors[:border]
+    )
+    Tk::Tile::Style.map(
+      'TCombobox',
+      foreground: [:readonly, colors[:text_fg], :disabled, colors[:muted_fg]],
+      fieldbackground: [:readonly, colors[:editor_bg], :disabled, colors[:button_bg]],
+      background: [:active, colors[:button_hover], :pressed, colors[:button_pressed]],
+      arrowcolor: [:disabled, colors[:muted_fg]],
+      bordercolor: [:focus, colors[:accent]],
+      lightcolor: [:focus, colors[:accent]],
+      darkcolor: [:focus, colors[:accent]]
+    )
+    Tk::Tile::Style.configure(
+      'ComboboxPopdownFrame',
+      background: colors[:editor_bg],
+      bordercolor: colors[:border],
+      lightcolor: colors[:border],
+      darkcolor: colors[:border]
+    )
+
+    mark = {
+      font: ui_font,
+      background: colors[:window_bg],
+      foreground: colors[:text_fg],
+      indicatorbackground: colors[:editor_bg],
+      bordercolor: colors[:muted_fg],
+      lightcolor: colors[:editor_bg],
+      darkcolor: colors[:muted_fg]
+    }
+    mark_map = {
+      background: [:active, colors[:window_bg], :disabled, colors[:window_bg]],
+      foreground: [:disabled, colors[:muted_fg]],
+      indicatorbackground: [
+        :disabled, colors[:button_bg],
+        :pressed, colors[:button_pressed],
+        :selected, colors[:accent],
+        :alternate, colors[:accent]
+      ]
+    }
+    Tk::Tile::Style.configure('TRadiobutton', **mark)
+    Tk::Tile::Style.map('TRadiobutton', **mark_map)
+    Tk::Tile::Style.configure('TCheckbutton', **mark)
+    Tk::Tile::Style.map('TCheckbutton', **mark_map)
+
+    style_combobox_popdown(colors)
+  end
+
+  def style_combobox_popdown(colors)
+    return unless defined?(TkOption) && TkOption.respond_to?(:add)
+
+    {
+      'background' => colors[:editor_bg],
+      'foreground' => colors[:text_fg],
+      'selectBackground' => colors[:selection],
+      'selectForeground' => colors[:text_fg]
+    }.each do |option, value|
+      TkOption.add("*TCombobox*Listbox.#{option}", value)
+    end
+  end
+
   def apply_font_settings
-    f = Theme::FONTS[:editor]
+    family = @font_family.to_s
+    family = Theme::FONTS[:editor][0] if family.empty?
     @editor.text.configure(
-      font: [f[0], @base_font_size],
+      font: [family, @base_font_size],
       spacing1: @line_spacing, spacing2: @line_spacing, spacing3: @line_spacing,
       padx: @text_padding_x, pady: @text_padding_y
     )
-    @editor.highlighter.apply_font_settings(@base_font_size)
+    @editor.highlighter.apply_font_settings(@base_font_size, family)
   end
 
   def update_current_header
@@ -1507,6 +1657,86 @@ class MarkdownEditor
     @header_btn.text = "Headings" if @header_btn
   end
 
+  def appearance
+    {
+      theme: @current_theme,
+      font_family: @font_family,
+      font_size: @base_font_size,
+      line_spacing: @line_spacing,
+      text_padding_x: @text_padding_x,
+      text_padding_y: @text_padding_y
+    }
+  end
+
+  def font_family
+    @font_family
+  end
+
+  def normalize_appearance(changes)
+    current = {
+      theme: @current_theme || UserSettings::DEFAULTS[:theme],
+      font_family: @font_family || UserSettings::DEFAULTS[:font_family],
+      font_size: @base_font_size || UserSettings::DEFAULTS[:font_size],
+      line_spacing: @line_spacing || UserSettings::DEFAULTS[:line_spacing],
+      text_padding_x: @text_padding_x || UserSettings::DEFAULTS[:text_padding_x],
+      text_padding_y: @text_padding_y || UserSettings::DEFAULTS[:text_padding_y]
+    }
+    changes.each { |key, value| current[key.to_sym] = value }
+
+    probe = UserSettings.allocate
+    probe.instance_variable_set(:@values, UserSettings::DEFAULTS.dup)
+    probe.replace(current).to_h
+  end
+
+  def apply_appearance(changes)
+    values = normalize_appearance(changes)
+    theme_changed = values[:theme] != @current_theme
+    layout_changed = values[:font_family] != @font_family ||
+                     values[:font_size] != @base_font_size ||
+                     values[:line_spacing] != @line_spacing ||
+                     values[:text_padding_x] != @text_padding_x ||
+                     values[:text_padding_y] != @text_padding_y
+
+    @current_theme = values[:theme]
+    @font_family = values[:font_family]
+    @base_font_size = values[:font_size]
+    @line_spacing = values[:line_spacing]
+    @text_padding_x = values[:text_padding_x]
+    @text_padding_y = values[:text_padding_y]
+
+    apply_theme if theme_changed
+    apply_font_settings if layout_changed
+    persist_settings
+    values
+  end
+
+  # A whole number is applied and clamped. Anything else leaves the setting
+  # alone and tells the caller to put the old number back.
+  def apply_setting_number(key, text)
+    range = UserSettings::LIMITS[key]
+    current = appearance[key]
+    return [:invalid, current] unless range
+
+    status, number = UserSettings.whole_number(text, range.min, range.max)
+    return [:invalid, current] if status == :invalid
+
+    apply_appearance(key => number)
+    [:applied, appearance[key]]
+  end
+
+  def open_settings_dialog
+    begin
+      if @settings_dialog && @settings_dialog.exist?
+        @settings_dialog.focus
+        return
+      end
+    rescue TkCallbackBreak, RuntimeError
+      @settings_dialog = nil
+    end
+
+    @settings_dialog = SettingsDialog.new(@root, self)
+  end
+
   def select_theme(name)
     @current_theme = name
     apply_theme
@@ -1514,18 +1744,50 @@ class MarkdownEditor
   end
 
   def persist_settings
-    return unless @settings
+    return false unless @settings
 
     @settings.replace(
       theme: @current_theme,
+      font_family: @font_family,
       font_size: @base_font_size,
       line_spacing: @line_spacing,
       text_padding_x: @text_padding_x,
       text_padding_y: @text_padding_y
     )
-    @settings.save
+    if @settings.save
+      @settings_save_reported = false
+      true
+    else
+      report_settings_save_failure
+      false
+    end
   rescue StandardError
+    report_settings_save_failure
     false
+  end
+
+  def report_settings_save_failure
+    return if @settings_save_reported
+
+    @settings_save_reported = true
+    return unless defined?(Tk) && Tk.respond_to?(:messageBox)
+
+    message = +'The change is on screen, but the settings file could not be written. It will not be there after a restart.'
+    options = { type: 'ok', icon: 'warning', title: 'Settings Not Saved', message: message }
+    parent = settings_dialog_window
+    options[:parent] = parent if parent
+    Tk.messageBox(**options)
+  rescue StandardError
+    nil
+  end
+
+  def settings_dialog_window
+    return unless @settings_dialog.respond_to?(:toplevel)
+
+    window = @settings_dialog.toplevel
+    window if window.respond_to?(:exist?) && window.exist?
+  rescue StandardError
+    nil
   end
 
   def zoom_in

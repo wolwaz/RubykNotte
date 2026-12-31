@@ -14,6 +14,7 @@ require 'theme'
 require 'user_settings'
 require 'markdown_highlighter'
 require 'find_replace_dialog'
+require 'settings_dialog'
 require 'editor_pane'
 require 'markdown_editor'
 

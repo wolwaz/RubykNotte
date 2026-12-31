@@ -6,6 +6,33 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.6.0] — unreleased — `v0.6`
+
+One settings page for how the page looks.
+
+### Added
+- View → Settings opens one window. It is not a document tab
+- Theme, font size, and font family. Noto Sans stays the default. The family applies to the note without reloading it. Headings, bold, italic, and strike use that family. Inline code stays Courier
+- Line spacing, horizontal padding, and vertical padding are typed numbers. A value outside the range is clamped: spacing 0–40, padding 2–100. A change applies immediately and is saved
+
+### Changed
+- View no longer has Increase or Decrease for line spacing or text padding. Zoom in, zoom out, and reset zoom stay
+- Sepia, Dark, and Light use a sandy palette. Paper, ink, selection, and the focus ring stay warm. Light is no longer gray, and the selection is no longer blue. The names stay the same. Editing the colors from Settings is still later
+- Buttons, menu items, checks, radios, fields, the font list, separators, and the scrollbar use that same sand. Clam's gray bevel and blue mark are not left on those controls
+- The roadmap still has an editable color palette and another try at the GUI. Those stay later. The sandy colors above are the built-in themes only
+
+### Fixed
+- Settings entries, radios, and the font list use the ttk styles for the current theme. The window itself stays a Tk toplevel, because ttk has no toplevel
+- A size, spacing, or padding value that is not a whole number is put back, and the editor says what range it wanted. A number outside that range is still clamped
+- A settings file that cannot be written is reported once. The change stays on screen for this session
+- Settings opens the whole page. Theme radios and the Close button do not take a widget font; ttk has no `-font` on those controls, and the font comes from the style. The font list is bound with a direct Tcl call, because Ruby/Tk's `bind` adds brackets and Tk then rejects the event
+
+### Validation
+- Headless coverage for the font family default, a blank family, and typed spacing and padding
+- Settings opens on a real Tk window
+
+---
+
 ## [0.5.3] — unreleased — `v0.5.3`
 
 Heading type-ahead follows the character that was typed.

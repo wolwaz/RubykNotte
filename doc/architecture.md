@@ -44,6 +44,7 @@ MarkdownEditor  (root TkRoot)
     │              ├── @text         (TkText)
     │              └── @highlighter  (MarkdownHighlighter)
     ├── @find_dialog       (FindReplaceDialog, lazy)
+    ├── @settings_dialog   (SettingsDialog, lazy)
     ├── @goto_dialog       (TkToplevel, lazy)
     ├── @header_popup      (TkToplevel, lazy)
     └── @settings          (UserSettings)
@@ -64,7 +65,7 @@ Local JSON preferences at `~/.markdown_editor_backups/settings.json`.
 | `replace(attrs)` | Merge known keys; clamp / validate |
 | `save` | Atomic write; returns `false` on I/O error |
 
-Known keys: `theme`, `font_size`, `line_spacing`, `text_padding_x`, `text_padding_y`. Invalid JSON or unknown themes never raise at startup.
+Known keys: `theme`, `font_family`, `font_size`, `line_spacing`, `text_padding_x`, `text_padding_y`. Invalid JSON, an unknown theme, or a blank font family never raises at startup. Noto Sans is the default family.
 
 ## Class: MarkdownHighlighter
 
@@ -75,6 +76,10 @@ Public methods: `setup_tags`, `apply_theme`, `apply_font_settings`, `parse_line(
 ## Class: FindReplaceDialog
 
 Modal find/replace. Operates on character offsets (`count … chars`) rather than byte offsets. Supports match-case and Ruby regex.
+
+## Class: SettingsDialog
+
+One appearance window, opened from View → Settings. Not a document tab. Theme, font family, font size, line spacing, and padding apply immediately and are written to the existing settings file.
 
 ## Class: EditorPane
 

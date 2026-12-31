@@ -59,20 +59,21 @@ class MarkdownHighlighter
     @text.tag_configure('strikethrough', foreground: colors[:strike_fg])
   end
 
-  def apply_font_settings(base_font_size)
-    f = Theme::FONTS[:editor]
-    @text.tag_configure('bold', font: [f[0], base_font_size, 'bold'])
-    @text.tag_configure('italic', font: [f[0], base_font_size, 'italic'])
-    @text.tag_configure('bold_italic', font: [f[0], base_font_size, 'bold italic'])
-    @text.tag_configure('h1', font: [f[0], base_font_size + 6, 'bold'])
-    @text.tag_configure('h2', font: [f[0], base_font_size + 4, 'bold'])
-    @text.tag_configure('h3', font: [f[0], base_font_size + 2, 'bold'])
-    @text.tag_configure('h4', font: [f[0], base_font_size + 1, 'bold'])
-    @text.tag_configure('h5', font: [f[0], base_font_size + 1, 'bold'])
-    @text.tag_configure('h6', font: [f[0], base_font_size + 1, 'bold'])
+  def apply_font_settings(base_font_size, family = nil)
+    family = family.to_s
+    family = Theme::FONTS[:editor][0] if family.empty?
+    @text.tag_configure('bold', font: [family, base_font_size, 'bold'])
+    @text.tag_configure('italic', font: [family, base_font_size, 'italic'])
+    @text.tag_configure('bold_italic', font: [family, base_font_size, 'bold italic'])
+    @text.tag_configure('h1', font: [family, base_font_size + 6, 'bold'])
+    @text.tag_configure('h2', font: [family, base_font_size + 4, 'bold'])
+    @text.tag_configure('h3', font: [family, base_font_size + 2, 'bold'])
+    @text.tag_configure('h4', font: [family, base_font_size + 1, 'bold'])
+    @text.tag_configure('h5', font: [family, base_font_size + 1, 'bold'])
+    @text.tag_configure('h6', font: [family, base_font_size + 1, 'bold'])
     @text.tag_configure('code', font: ['Courier', base_font_size])
-    @text.tag_configure('strikethrough', font: [f[0], base_font_size, 'overstrike'])
-    @text.tag_configure('hr', font: [f[0], base_font_size + 2, 'bold'])
+    @text.tag_configure('strikethrough', font: [family, base_font_size, 'overstrike'])
+    @text.tag_configure('hr', font: [family, base_font_size + 2, 'bold'])
   end
 
   def parse_line(line_num, force_render = false)
