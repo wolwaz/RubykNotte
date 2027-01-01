@@ -8,8 +8,10 @@ module Theme
     editor_x: 25, editor_y: 20
   }
 
+  # ui size here is only the default. The live size is UserSettings :ui_font_size.
+  # The editor size is the document, and zoom does not change the interface.
   FONTS = {
-    ui: ['Noto Sans', 10],
+    ui: ['Noto Sans', 11],
     editor: ['Noto Sans', 12]
   }
 

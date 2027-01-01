@@ -7,6 +7,7 @@ class UserSettings
     theme: :sepia,
     font_family: 'Noto Sans',
     font_size: 12,
+    ui_font_size: 11,
     line_spacing: 4,
     text_padding_x: 25,
     text_padding_y: 20
@@ -14,6 +15,7 @@ class UserSettings
 
   LIMITS = {
     font_size: 8..24,
+    ui_font_size: 9..14,
     line_spacing: 0..40,
     text_padding_x: 2..100,
     text_padding_y: 2..100
@@ -93,7 +95,7 @@ class UserSettings
       Theme::THEMES.key?(name) ? name : DEFAULTS[:theme]
     when :font_family
       clean_font_family(value)
-    when :font_size, :line_spacing, :text_padding_x, :text_padding_y
+    when :font_size, :ui_font_size, :line_spacing, :text_padding_x, :text_padding_y
       range = LIMITS[key]
       clamp_int(value, range.min, range.max, DEFAULTS[key])
     else
@@ -129,6 +131,7 @@ class UserSettings
       'theme' => @values[:theme].to_s,
       'font_family' => @values[:font_family].to_s,
       'font_size' => @values[:font_size],
+      'ui_font_size' => @values[:ui_font_size],
       'line_spacing' => @values[:line_spacing],
       'text_padding_x' => @values[:text_padding_x],
       'text_padding_y' => @values[:text_padding_y]

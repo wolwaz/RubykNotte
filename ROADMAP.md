@@ -144,6 +144,10 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
 - [x] Current heading in status bar; filename in title and status (`v0.5.0`)
 - [x] Read-only locks editing buttons and commands (`v0.5-split`)
 - [x] B, I, and H1–H6 use natural width instead of the clam 11-character minimum (`v0.5-split`)
+- [x] Interface size, separate from the document (`v0.7`)
+  - [x] Noto Sans, default 11 pt, range 9–14. Zoom still changes only the note
+  - [x] An older settings file without the key loads 11
+  - [x] Menus, toolbar, status bar, settings, find, go to line, headings, and recovery use it
 
 ### Configuration foundation
 

@@ -6,6 +6,20 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.7.0] — unreleased — `v0.7`
+
+Interface text is easier to read. The note's own font is unchanged.
+
+### Added
+- Interface size, separate from the document font and from zoom. Noto Sans stays the interface family. The default is 11 pt. The range is 9–14
+- Settings has an Interface size field. A change applies immediately and is saved in the existing settings file
+- A settings file from v0.6 has no interface size. It loads as 11
+
+### Changed
+- Menus, the toolbar, the status bar, Settings, Find and Replace, Go to Line, the heading list, and the recovery chooser use that size
+
+---
+
 ## [0.6.0] — unreleased — `v0.6`
 
 One settings page for how the page looks.

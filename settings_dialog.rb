@@ -14,6 +14,7 @@ class SettingsDialog
     @dialog.transient(@root)
     @dialog.resizable(false, false)
     @dialog.configure(borderwidth: 0, highlightthickness: 0)
+    @interface_widgets = []
     @syncing = true
     begin
       build
@@ -45,6 +46,13 @@ class SettingsDialog
     @dialog
   end
 
+  def refresh_fonts
+    ui = dialog_font
+    Array(@interface_widgets).each do |widget|
+      widget.configure(font: ui)
+    end
+  end
+
   private
 
   def build
@@ -56,6 +64,7 @@ class SettingsDialog
       text +'Appearance'
       font ui
     }
+    remember_interface_widget(heading)
     heading.grid(row: 0, column: 0, columnspan: 2, sticky: 'w', pady: [0, 12])
 
     add_label(content, 'Theme', 1)
@@ -85,6 +94,7 @@ class SettingsDialog
     })
     @family.values = font_names
     @family.grid(row: 2, column: 1, sticky: 'w', pady: 4)
+    remember_interface_widget(@family)
     family_command = proc { commit_family }
     @callback_refs << family_command
     # Ruby/Tk bind() adds another pair of brackets. Pass the virtual event
@@ -92,10 +102,11 @@ class SettingsDialog
     script = TkComm.install_cmd(family_command)
     Tk.tk_call_without_enc('bind', @family.epath, +'<<ComboboxSelected>>', script)
 
-    @size = add_number(content, 'Size', 3)
-    @spacing = add_number(content, 'Line spacing', 4)
-    @pad_x = add_number(content, 'Horizontal padding', 5)
-    @pad_y = add_number(content, 'Vertical padding', 6)
+    @size = add_number(content, 'Font size', 3)
+    @ui_size = add_number(content, 'Interface size', 4)
+    @spacing = add_number(content, 'Line spacing', 5)
+    @pad_x = add_number(content, 'Horizontal padding', 6)
+    @pad_y = add_number(content, 'Vertical padding', 7)
 
     close_command = proc { @dialog.destroy }
     @callback_refs << close_command
@@ -103,7 +114,7 @@ class SettingsDialog
       text +'Close'
       command close_command
     }
-    close_button.grid(row: 7, column: 0, columnspan: 2, sticky: 'e', pady: [16, 0])
+    close_button.grid(row: 8, column: 0, columnspan: 2, sticky: 'e', pady: [16, 0])
   end
 
   def add_label(parent, caption, row)
@@ -114,6 +125,7 @@ class SettingsDialog
       font ui
     }
     label.grid(row: row, column: 0, sticky: 'w', padx: [0, 16], pady: 4)
+    remember_interface_widget(label)
     label
   end
 
@@ -125,6 +137,7 @@ class SettingsDialog
       font ui
     }
     entry.grid(row: row, column: 1, sticky: 'w', pady: 4)
+    remember_interface_widget(entry)
     command = proc { commit_number(entry) }
     @callback_refs << command
     entry.bind('Return', command)
@@ -143,8 +156,14 @@ class SettingsDialog
   end
 
   def dialog_font
-    family, size = Theme::FONTS[:ui]
+    face = @app.respond_to?(:interface_font) ? @app.interface_font : Theme::FONTS[:ui]
+    family, size = face
     [family.to_s.dup, size]
+  end
+
+  def remember_interface_widget(widget)
+    @interface_widgets << widget
+    widget
   end
 
   def paint
@@ -157,6 +176,7 @@ class SettingsDialog
     @theme.value = values[:theme].to_s.dup
     @family.set(values[:font_family].to_s.dup)
     @size.value = values[:font_size].to_s.dup
+    @ui_size.value = values[:ui_font_size].to_s.dup
     @spacing.value = values[:line_spacing].to_s.dup
     @pad_x.value = values[:text_padding_x].to_s.dup
     @pad_y.value = values[:text_padding_y].to_s.dup
@@ -180,6 +200,7 @@ class SettingsDialog
 
     key = {
       @size => :font_size,
+      @ui_size => :ui_font_size,
       @spacing => :line_spacing,
       @pad_x => :text_padding_x,
       @pad_y => :text_padding_y
@@ -194,7 +215,8 @@ class SettingsDialog
     return unless status == :invalid
 
     label = {
-      font_size: 'Size',
+      font_size: 'Font size',
+      ui_font_size: 'Interface size',
       line_spacing: 'Line spacing',
       text_padding_x: 'Horizontal padding',
       text_padding_y: 'Vertical padding'

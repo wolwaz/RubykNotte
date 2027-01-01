@@ -1445,6 +1445,7 @@ class UserSettingsRegressionTest < Minitest::Test
       assert_equal :sepia, settings[:theme]
       assert_equal 'Noto Sans', settings[:font_family]
       assert_equal 12, settings[:font_size]
+      assert_equal 11, settings[:ui_font_size]
       assert_equal 4, settings[:line_spacing]
       assert_equal 25, settings[:text_padding_x]
       assert_equal 20, settings[:text_padding_y]
@@ -1459,6 +1460,7 @@ class UserSettingsRegressionTest < Minitest::Test
         theme: :dark,
         font_family: 'Liberation Serif',
         font_size: 16,
+        ui_font_size: 14,
         line_spacing: 8,
         text_padding_x: 30,
         text_padding_y: 24
@@ -1470,6 +1472,7 @@ class UserSettingsRegressionTest < Minitest::Test
       assert_equal :dark, loaded[:theme]
       assert_equal 'Liberation Serif', loaded[:font_family]
       assert_equal 16, loaded[:font_size]
+      assert_equal 14, loaded[:ui_font_size]
       assert_equal 8, loaded[:line_spacing]
       assert_equal 30, loaded[:text_padding_x]
       assert_equal 24, loaded[:text_padding_y]
@@ -1502,11 +1505,12 @@ class UserSettingsRegressionTest < Minitest::Test
   def test_clamps_out_of_range_values
     Dir.mktmpdir('rubyknotte-settings') do |dir|
       path = File.join(dir, 'settings.json')
-      File.write(path, '{"font_size":99,"line_spacing":-3,"text_padding_x":1}')
+      File.write(path, '{"font_size":99,"line_spacing":-3,"text_padding_x":1,"ui_font_size":2}')
 
       settings = UserSettings.new(path)
 
       assert_equal 24, settings[:font_size]
+      assert_equal 9, settings[:ui_font_size]
       assert_equal 0, settings[:line_spacing]
       assert_equal 2, settings[:text_padding_x]
     end
@@ -1546,6 +1550,23 @@ class UserSettingsRegressionTest < Minitest::Test
       assert_equal 'Noto Sans', settings[:font_family]
       settings.replace(font_family: "Bad\nName")
       assert_equal 'Noto Sans', settings[:font_family]
+    end
+  end
+
+  def test_a_settings_file_without_interface_size_uses_eleven
+    Dir.mktmpdir('rubyknotte-settings') do |dir|
+      path = File.join(dir, 'settings.json')
+      File.write(path, '{"theme":"dark","font_family":"Noto Sans","font_size":16,"line_spacing":4,"text_padding_x":25,"text_padding_y":20}')
+
+      settings = UserSettings.new(path)
+
+      assert_equal 16, settings[:font_size]
+      assert_equal 11, settings[:ui_font_size]
+      assert settings.save
+
+      saved = JSON.parse(File.read(path))
+      assert_equal 16, saved['font_size']
+      assert_equal 11, saved['ui_font_size']
     end
   end
 end
@@ -1677,6 +1698,75 @@ class PersistSettingsRegressionTest < Minitest::Test
 
     assert_equal 1, messages.length
     assert_equal 'Settings Not Saved', messages.first[:title]
+  end
+
+  def test_interface_size_does_not_change_the_document
+    editor = MarkdownEditor.allocate
+    editor.instance_variable_set(:@settings, nil)
+    editor.instance_variable_set(:@current_theme, :sepia)
+    editor.instance_variable_set(:@font_family, 'Noto Sans')
+    editor.instance_variable_set(:@base_font_size, 12)
+    editor.instance_variable_set(:@ui_font_size, 11)
+    editor.instance_variable_set(:@line_spacing, 4)
+    editor.instance_variable_set(:@text_padding_x, 25)
+    editor.instance_variable_set(:@text_padding_y, 20)
+    applied = []
+    editor.define_singleton_method(:apply_font_settings) { applied << :font }
+    editor.define_singleton_method(:apply_theme) { applied << :theme }
+    editor.define_singleton_method(:persist_settings) { true }
+    editor.define_singleton_method(:refresh_interface_font) { applied << :ui }
+
+    values = editor.apply_appearance(ui_font_size: 20)
+
+    assert_equal 14, values[:ui_font_size]
+    assert_equal 14, editor.instance_variable_get(:@ui_font_size)
+    assert_equal 12, editor.instance_variable_get(:@base_font_size)
+    assert_equal ['Noto Sans', 14], editor.interface_font
+    assert_equal [:theme, :ui], applied
+
+    editor.apply_appearance(font_size: 15)
+    assert_equal 15, editor.instance_variable_get(:@base_font_size)
+    assert_equal 14, editor.instance_variable_get(:@ui_font_size)
+    assert_equal [:theme, :ui, :font], applied
+  end
+
+  def test_zoom_does_not_change_interface_size
+    editor = MarkdownEditor.allocate
+    editor.instance_variable_set(:@base_font_size, 12)
+    editor.instance_variable_set(:@ui_font_size, 11)
+    editor.define_singleton_method(:apply_font_settings) {}
+    editor.define_singleton_method(:persist_settings) { true }
+
+    editor.zoom_in
+    editor.zoom_in
+    assert_equal 14, editor.instance_variable_get(:@base_font_size)
+    assert_equal 11, editor.instance_variable_get(:@ui_font_size)
+    assert_equal ['Noto Sans', 11], editor.interface_font
+
+    editor.reset_zoom
+    assert_equal 12, editor.instance_variable_get(:@base_font_size)
+    assert_equal 11, editor.instance_variable_get(:@ui_font_size)
+  end
+
+  def test_an_invalid_interface_size_is_rejected
+    editor = MarkdownEditor.allocate
+    editor.instance_variable_set(:@settings, nil)
+    editor.instance_variable_set(:@current_theme, :sepia)
+    editor.instance_variable_set(:@font_family, 'Noto Sans')
+    editor.instance_variable_set(:@base_font_size, 12)
+    editor.instance_variable_set(:@ui_font_size, 11)
+    editor.instance_variable_set(:@line_spacing, 4)
+    editor.instance_variable_set(:@text_padding_x, 25)
+    editor.instance_variable_set(:@text_padding_y, 20)
+    editor.define_singleton_method(:apply_font_settings) {}
+    editor.define_singleton_method(:apply_theme) {}
+    editor.define_singleton_method(:persist_settings) { true }
+
+    status, shown = editor.apply_setting_number(:ui_font_size, '11.5')
+    assert_equal :invalid, status
+    assert_equal 11, shown
+    assert_equal 11, editor.instance_variable_get(:@ui_font_size)
+    assert_equal 12, editor.instance_variable_get(:@base_font_size)
   end
 end
 

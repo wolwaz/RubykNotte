@@ -21,6 +21,7 @@ class MarkdownEditor
 
     @settings = UserSettings.new
     @base_font_size = @settings[:font_size]
+    @ui_font_size = @settings[:ui_font_size]
     @font_family = @settings[:font_family]
     @line_spacing = @settings[:line_spacing]
     @text_padding_x = @settings[:text_padding_x]
@@ -418,7 +419,7 @@ class MarkdownEditor
     @menubar.style = 'Menubar.TFrame'
     @menubar.pack(fill: 'x')
 
-    @file_menu = TkMenu.new(@root, tearoff: 0, font: Theme::FONTS[:ui])
+    @file_menu = TkMenu.new(@root, tearoff: 0, font: interface_font)
 
     new_file_proc = proc { new_file }
     @callback_refs << new_file_proc
@@ -465,7 +466,7 @@ class MarkdownEditor
     }
     @file_btn.pack(side: 'left', padx: Theme::SPACING[:xs], pady: 2)
 
-    @edit_menu = TkMenu.new(@root, tearoff: 0, font: Theme::FONTS[:ui])
+    @edit_menu = TkMenu.new(@root, tearoff: 0, font: interface_font)
 
     open_find_dialog_proc = proc { open_find_dialog }
     @callback_refs << open_find_dialog_proc
@@ -484,7 +485,7 @@ class MarkdownEditor
     }
     @edit_btn.pack(side: 'left', padx: Theme::SPACING[:xs], pady: 2)
 
-    @view_menu = TkMenu.new(@root, tearoff: 0, font: Theme::FONTS[:ui])
+    @view_menu = TkMenu.new(@root, tearoff: 0, font: interface_font)
 
     zoom_in_proc = proc { zoom_in }
     @callback_refs << zoom_in_proc
@@ -523,7 +524,7 @@ class MarkdownEditor
     }
     @view_btn.pack(side: 'left', padx: Theme::SPACING[:xs], pady: 2)
 
-    @theme_menu = TkMenu.new(@root, tearoff: 0, font: Theme::FONTS[:ui])
+    @theme_menu = TkMenu.new(@root, tearoff: 0, font: interface_font)
 
     sepia_theme_proc = proc { select_theme(:sepia) }
     @callback_refs << sepia_theme_proc
@@ -695,7 +696,7 @@ class MarkdownEditor
     @callback_refs << header_scroll_set_proc
     
     @popup_list = TkListbox.new(@popup_list_frame, {
-      font: Theme::FONTS[:ui],
+      font: interface_font,
       height: visible_rows,
       width: 35,
       background: c[:editor_bg],
@@ -1398,7 +1399,7 @@ class MarkdownEditor
   def apply_theme
     c = Theme::THEMES[@current_theme] || Theme::THEMES[:sepia]
     @current_theme = :sepia unless Theme::THEMES.key?(@current_theme)
-    ui_font = Theme::FONTS[:ui]
+    ui_font = interface_font
 
     @root.background(c[:window_bg])
 
@@ -1531,9 +1532,12 @@ class MarkdownEditor
         disabledforeground: c[:muted_fg],
         borderwidth: 1,
         relief: 'solid',
-        activeborderwidth: 0
+        activeborderwidth: 0,
+        font: ui_font
       )
     end
+
+    @popup_list.configure(font: ui_font) if @popup_list
 
     @editor.highlighter.apply_theme(c)
   end
@@ -1615,17 +1619,18 @@ class MarkdownEditor
     Tk::Tile::Style.configure('TCheckbutton', **mark)
     Tk::Tile::Style.map('TCheckbutton', **mark_map)
 
-    style_combobox_popdown(colors)
+    style_combobox_popdown(colors, ui_font)
   end
 
-  def style_combobox_popdown(colors)
+  def style_combobox_popdown(colors, ui_font)
     return unless defined?(TkOption) && TkOption.respond_to?(:add)
 
     {
       'background' => colors[:editor_bg],
       'foreground' => colors[:text_fg],
       'selectBackground' => colors[:selection],
-      'selectForeground' => colors[:text_fg]
+      'selectForeground' => colors[:text_fg],
+      'font' => "{#{ui_font[0]}} #{ui_font[1]}"
     }.each do |option, value|
       TkOption.add("*TCombobox*Listbox.#{option}", value)
     end
@@ -1657,11 +1662,18 @@ class MarkdownEditor
     @header_btn.text = "Headings" if @header_btn
   end
 
+  def interface_font
+    family = Theme::FONTS[:ui][0]
+    size = @ui_font_size || UserSettings::DEFAULTS[:ui_font_size]
+    [family, size]
+  end
+
   def appearance
     {
       theme: @current_theme,
       font_family: @font_family,
       font_size: @base_font_size,
+      ui_font_size: @ui_font_size || UserSettings::DEFAULTS[:ui_font_size],
       line_spacing: @line_spacing,
       text_padding_x: @text_padding_x,
       text_padding_y: @text_padding_y
@@ -1677,6 +1689,7 @@ class MarkdownEditor
       theme: @current_theme || UserSettings::DEFAULTS[:theme],
       font_family: @font_family || UserSettings::DEFAULTS[:font_family],
       font_size: @base_font_size || UserSettings::DEFAULTS[:font_size],
+      ui_font_size: @ui_font_size || UserSettings::DEFAULTS[:ui_font_size],
       line_spacing: @line_spacing || UserSettings::DEFAULTS[:line_spacing],
       text_padding_x: @text_padding_x || UserSettings::DEFAULTS[:text_padding_x],
       text_padding_y: @text_padding_y || UserSettings::DEFAULTS[:text_padding_y]
@@ -1691,6 +1704,7 @@ class MarkdownEditor
   def apply_appearance(changes)
     values = normalize_appearance(changes)
     theme_changed = values[:theme] != @current_theme
+    ui_changed = values[:ui_font_size] != (@ui_font_size || UserSettings::DEFAULTS[:ui_font_size])
     layout_changed = values[:font_family] != @font_family ||
                      values[:font_size] != @base_font_size ||
                      values[:line_spacing] != @line_spacing ||
@@ -1700,12 +1714,14 @@ class MarkdownEditor
     @current_theme = values[:theme]
     @font_family = values[:font_family]
     @base_font_size = values[:font_size]
+    @ui_font_size = values[:ui_font_size]
     @line_spacing = values[:line_spacing]
     @text_padding_x = values[:text_padding_x]
     @text_padding_y = values[:text_padding_y]
 
-    apply_theme if theme_changed
+    apply_theme if theme_changed || ui_changed
     apply_font_settings if layout_changed
+    refresh_interface_font if ui_changed
     persist_settings
     values
   end
@@ -1750,6 +1766,7 @@ class MarkdownEditor
       theme: @current_theme,
       font_family: @font_family,
       font_size: @base_font_size,
+      ui_font_size: @ui_font_size || UserSettings::DEFAULTS[:ui_font_size],
       line_spacing: @line_spacing,
       text_padding_x: @text_padding_x,
       text_padding_y: @text_padding_y
@@ -1764,6 +1781,16 @@ class MarkdownEditor
   rescue StandardError
     report_settings_save_failure
     false
+  end
+
+  def refresh_interface_font
+    dialog = @settings_dialog
+    return unless dialog.respond_to?(:refresh_fonts)
+    return unless dialog.respond_to?(:exist?) && dialog.exist?
+
+    dialog.refresh_fonts
+  rescue StandardError
+    nil
   end
 
   def report_settings_save_failure
