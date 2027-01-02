@@ -30,7 +30,7 @@ class EditorPane
       wrap 'word'
       font Theme::FONTS[:editor]
       borderwidth 0
-      highlightthickness 1
+      highlightthickness 2
       padx Theme::SPACING[:editor_x]
       pady Theme::SPACING[:editor_y]
       undo true

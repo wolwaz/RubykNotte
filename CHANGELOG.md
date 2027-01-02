@@ -17,6 +17,9 @@ Interface text is easier to read. The note's own font is unchanged.
 
 ### Changed
 - Menus, the toolbar, the status bar, Settings, Find and Replace, Go to Line, the heading list, and the recovery chooser use that size
+- Toolbar and menu buttons have a little more padding. The groups are unchanged, and there are still no icons
+- Dialog fields, radios, checks, and buttons are slightly easier to hit
+- The editor's focus ring uses the theme accent. The resting border stays the quiet theme border. Keyboard focus on buttons uses that same accent. A disabled toolbar button is muted
 
 ---
 

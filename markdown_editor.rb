@@ -1405,7 +1405,14 @@ class MarkdownEditor
 
     @editor.text.background(c[:editor_bg])
     @editor.text.foreground(c[:text_fg])
-    @editor.text.configure(insertbackground: c[:text_fg], selectbackground: c[:selection], selectforeground: c[:text_fg], highlightbackground: c[:border], highlightcolor: c[:border])
+    @editor.text.configure(
+      insertbackground: c[:text_fg],
+      selectbackground: c[:selection],
+      selectforeground: c[:text_fg],
+      highlightbackground: c[:border],
+      highlightcolor: c[:accent],
+      highlightthickness: 2
+    )
 
     Tk::Tile::Style.configure('.',
       background: c[:window_bg],
@@ -1430,6 +1437,7 @@ class MarkdownEditor
     Tk::Tile::Style.configure('Status.TFrame', background: c[:status_bg])
     Tk::Tile::Style.configure('Tab.TFrame', background: c[:window_bg])
 
+    control = "#{Theme::SPACING[:control_x]} #{Theme::SPACING[:control_y]}"
     Tk::Tile::Style.configure('TButton',
       font: ui_font,
       background: c[:button_bg],
@@ -1439,15 +1447,16 @@ class MarkdownEditor
       darkcolor: c[:border],
       borderwidth: 1,
       relief: 'solid',
-      focusthickness: 0,
-      padding: "#{Theme::SPACING[:xs]} #{Theme::SPACING[:xs]}"
+      focusthickness: 1,
+      focuscolor: c[:accent],
+      padding: control
     )
     Tk::Tile::Style.map('TButton',
-      background: [:active, c[:button_hover], :pressed, c[:button_pressed]],
-      bordercolor: [:active, c[:border], :focus, c[:accent]],
-      lightcolor: [:pressed, c[:button_pressed], :focus, c[:accent]],
-      darkcolor: [:pressed, c[:button_pressed], :focus, c[:accent]],
-      foreground: [:active, c[:text_fg]]
+      background: [:disabled, c[:button_bg], :pressed, c[:button_pressed], :active, c[:button_hover]],
+      bordercolor: [:disabled, c[:border], :focus, c[:accent], :pressed, c[:button_pressed], :active, c[:border]],
+      lightcolor: [:focus, c[:accent], :pressed, c[:button_pressed]],
+      darkcolor: [:focus, c[:accent], :pressed, c[:button_pressed]],
+      foreground: [:disabled, c[:muted_fg], :active, c[:text_fg]]
     )
 
     button_face = {
@@ -1459,18 +1468,19 @@ class MarkdownEditor
       darkcolor: c[:border],
       borderwidth: 1,
       relief: 'solid',
-      focusthickness: 0
+      focusthickness: 1,
+      focuscolor: c[:accent]
     }
-    Tk::Tile::Style.configure('Toolbar.TButton', **button_face, padding: '1 2')
-    Tk::Tile::Style.configure('Format.TButton', **button_face, padding: '4 1', width: 0)
-    Tk::Tile::Style.configure('Bold.TButton', **button_face, font: [ui_font[0], ui_font[1], 'bold'], padding: '4 1', width: 0)
-    Tk::Tile::Style.configure('Italic.TButton', **button_face, font: [ui_font[0], ui_font[1], 'italic'], padding: '4 1', width: 0)
+    Tk::Tile::Style.configure('Toolbar.TButton', **button_face, padding: control)
+    Tk::Tile::Style.configure('Format.TButton', **button_face, padding: control, width: 0)
+    Tk::Tile::Style.configure('Bold.TButton', **button_face, font: [ui_font[0], ui_font[1], 'bold'], padding: control, width: 0)
+    Tk::Tile::Style.configure('Italic.TButton', **button_face, font: [ui_font[0], ui_font[1], 'italic'], padding: control, width: 0)
     toolbar_button_map = {
-      background: [:active, c[:button_hover], :pressed, c[:button_pressed]],
-      bordercolor: [:active, c[:border], :focus, c[:accent]],
-      lightcolor: [:pressed, c[:button_pressed], :focus, c[:accent]],
-      darkcolor: [:pressed, c[:button_pressed], :focus, c[:accent]],
-      foreground: [:active, c[:text_fg]]
+      background: [:disabled, c[:toolbar_bg], :pressed, c[:button_pressed], :active, c[:button_hover]],
+      bordercolor: [:disabled, c[:border], :focus, c[:accent], :pressed, c[:button_pressed], :active, c[:border]],
+      lightcolor: [:focus, c[:accent], :pressed, c[:button_pressed]],
+      darkcolor: [:focus, c[:accent], :pressed, c[:button_pressed]],
+      foreground: [:disabled, c[:muted_fg], :active, c[:text_fg]]
     }
     Tk::Tile::Style.map('Toolbar.TButton', **toolbar_button_map)
     Tk::Tile::Style.map('Format.TButton', **toolbar_button_map)
@@ -1484,17 +1494,18 @@ class MarkdownEditor
       bordercolor: c[:window_bg],
       lightcolor: c[:window_bg],
       darkcolor: c[:window_bg],
-      borderwidth: 0,
+      borderwidth: 1,
       relief: 'flat',
-      focusthickness: 0,
-      padding: "#{Theme::SPACING[:sm]} #{Theme::SPACING[:xs]}"
+      focusthickness: 1,
+      focuscolor: c[:accent],
+      padding: "#{Theme::SPACING[:menu_x]} #{Theme::SPACING[:menu_y]}"
     )
     Tk::Tile::Style.map('Menubar.TButton',
       background: [:active, c[:menu_hover], :pressed, c[:button_pressed]],
-      bordercolor: [:active, c[:menu_hover], :pressed, c[:button_pressed]],
-      lightcolor: [:active, c[:menu_hover], :pressed, c[:button_pressed]],
-      darkcolor: [:active, c[:menu_hover], :pressed, c[:button_pressed]],
-      foreground: [:active, c[:text_fg]]
+      bordercolor: [:focus, c[:accent], :active, c[:menu_hover], :pressed, c[:button_pressed]],
+      lightcolor: [:focus, c[:accent], :active, c[:menu_hover], :pressed, c[:button_pressed]],
+      darkcolor: [:focus, c[:accent], :active, c[:menu_hover], :pressed, c[:button_pressed]],
+      foreground: [:disabled, c[:muted_fg], :active, c[:text_fg]]
     )
 
     Tk::Tile::Style.configure('TLabel', font: ui_font, background: c[:window_bg], foreground: c[:text_fg])
@@ -1549,6 +1560,7 @@ class MarkdownEditor
     Tk::Tile::Style.configure(
       'TEntry',
       font: ui_font,
+      padding: "#{Theme::SPACING[:field_x]} #{Theme::SPACING[:field_y]}",
       foreground: colors[:text_fg],
       fieldbackground: colors[:editor_bg],
       insertcolor: colors[:text_fg],
@@ -1568,6 +1580,7 @@ class MarkdownEditor
     Tk::Tile::Style.configure(
       'TCombobox',
       font: ui_font,
+      padding: "#{Theme::SPACING[:field_x]} #{Theme::SPACING[:field_y]}",
       foreground: colors[:text_fg],
       fieldbackground: colors[:editor_bg],
       background: colors[:button_bg],
@@ -1597,6 +1610,7 @@ class MarkdownEditor
 
     mark = {
       font: ui_font,
+      padding: "#{Theme::SPACING[:xs]} #{Theme::SPACING[:control_y]}",
       background: colors[:window_bg],
       foreground: colors[:text_fg],
       indicatorbackground: colors[:editor_bg],

@@ -5,7 +5,10 @@ module Theme
   # onto themselves yet.
   SPACING = {
     xs: 2, sm: 6, md: 8, lg: 12, xl: 16,
-    editor_x: 25, editor_y: 20
+    editor_x: 25, editor_y: 20,
+    control_x: 8, control_y: 4,
+    menu_x: 8, menu_y: 4,
+    field_x: 6, field_y: 4
   }
 
   # ui size here is only the default. The live size is UserSettings :ui_font_size.

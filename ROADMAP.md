@@ -148,6 +148,10 @@ Autosave is not part of this pass. Crash recovery already covers a crash. The ex
   - [x] Noto Sans, default 11 pt, range 9–14. Zoom still changes only the note
   - [x] An older settings file without the key loads 11
   - [x] Menus, toolbar, status bar, settings, find, go to line, headings, and recovery use it
+- [x] Controls are a little easier to hit, without a new layout (`v0.7`)
+  - [x] Toolbar groups stay: emphasis, H1–H3, H4–H6, undo/redo, Read-Only on the right. No icons
+  - [x] Menu buttons stay flat at rest and line up with the toolbar
+  - [x] The editor focus ring uses the theme accent. The unfocused border stays quiet
 
 ### Configuration foundation
 

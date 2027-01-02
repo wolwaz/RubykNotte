@@ -81,7 +81,7 @@ class SettingsDialog
         value: value.dup,
         variable: theme_var
       })
-      radio.pack(side: 'left', padx: [0, 12])
+      radio.pack(side: 'left', padx: [0, 16])
       radios << radio
     end
     radios.each { |radio| radio.command(theme_command) }
